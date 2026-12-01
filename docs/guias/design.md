@@ -1,20 +1,20 @@
 # GUIA DE DESIGN E PADRÃO VISUAL — FLORFIN
 
 > Documento de referência para a identidade visual, a estrutura das interfaces e os padrões de componentes da FlorFin.
-> Versão 1.0 · 30/11/2026 · Baseado nas versões aprovadas do logo: **símbolo do vaso com a flor-moeda (v7)** e **logo tipográfico (só o nome)**.
+> Versão 1.1 · 30/11/2026 · Baseado nas versões aprovadas do logo: **símbolo do vaso com a flor-moeda (v7)** e **logo tipográfico (só o nome)**.
 >
 > **Legenda:** campos marcados como **[A definir]** dependem de informações do projeto que ainda não foram passadas. Campos marcados como **(sugestão)** são propostas coerentes com a identidade e podem ser ajustados.
 
 ## 1. IDENTIFICAÇÃO DO PROJETO
 
 - Nome do projeto: FlorFin
-- Descrição: Marca e aplicação de finanças. **[A definir: descrição completa do serviço]**
-- Objetivo principal: **[A definir]**
+- Descrição: aplicação de gestão financeira pessoal. O usuário registra receitas, despesas, contas, cartões e parcelamentos, e a FlorFin mostra a situação atual e uma projeção dos próximos dias e meses (ver [Ciclo 1](../ciclos/ciclo-1-mvp.md)).
+- Objetivo principal: ajudar o usuário a entender quanto possui, quanto já está comprometido e quanto ainda pode gastar.
 - Público-alvo: **[A definir]**
-- Localização ou região de atuação: **[A definir]**
-- Tipo de aplicação: ( ) Site ( ) Sistema Web ( ) SaaS ( ) Aplicativo ( ) Outro **[A definir]**
-- Tecnologias utilizadas: **[A definir]**
-- Frameworks e bibliotecas: **[A definir]**
+- Localização ou região de atuação: Brasil (valores em reais e, no Ciclo 3, Open Finance Brasil).
+- Tipo de aplicação: ( ) Site (X) Sistema Web ( ) SaaS (X) Aplicativo ( ) Outro: sistema web responsivo, instalável como PWA, com prioridade para celulares.
+- Tecnologias utilizadas (proposta do Ciclo 1, ainda a aprovar): React + TypeScript no frontend, Spring Boot + Java no backend, PostgreSQL, API REST.
+- Frameworks e bibliotecas (proposta do Ciclo 1, ainda a aprovar): Tailwind CSS, Spring Security, Chart.js.
 - Responsável pelo projeto: **[A definir]**
 
 ## 2. IDENTIDADE VISUAL
@@ -24,12 +24,12 @@
 - Descrição da identidade: o dinheiro que floresce. O símbolo é uma flor plantada num vaso, com uma **moeda no lugar do miolo**. Ele representa dinheiro cuidado com paciência, que cresce. O nome é dividido em duas cores: **"Flor"** (o cuidado, o crescimento) e **"Fin"** (as finanças, em laranja com degradê).
 - Personalidade visual: ( ) Moderna ( ) Minimalista ( ) Corporativa ( ) Tecnológica (X) Acolhedora (X) Outro: **calorosa, otimista e próxima**, com acabamento moderno e limpo.
 - Logo oficial: arquivos vetoriais (SVG), com as letras já convertidas em contornos:
-  - Símbolo: `v7/a-symbol.svg`
-  - Logo horizontal (símbolo + nome): `v7/a-lockup.svg`
-  - Logo empilhado, fundo claro: `v7/a-stacked-light.svg`
-  - Logo empilhado, fundo escuro: `v7/a-stacked-dark.svg`
-  - Logo tipográfico: `tipografia/florfin-tipografia-*.svg`
-- Variações da logo:
+  - Símbolo: [`docs/marca/a-symbol.svg`](../marca/a-symbol.svg)
+  - Logo horizontal (símbolo + nome): [`docs/marca/a-lockup.svg`](../marca/a-lockup.svg)
+  - Logo empilhado, fundo claro: [`docs/marca/a-stacked-light.svg`](../marca/a-stacked-light.svg)
+  - Logo empilhado, fundo escuro: [`docs/marca/a-stacked-dark.svg`](../marca/a-stacked-dark.svg)
+  - Logo tipográfico: `docs/marca/florfin-tipografia-*.svg` (variações na tabela abaixo)
+- Variações da logo (todos os arquivos ficam em [`docs/marca/`](../marca/)):
 
   | Variação | Uso | Arquivo |
   |---|---|---|
@@ -204,10 +204,10 @@ Regras adicionais:
 
 **Desktop**
 - Logo: versão horizontal à esquerda, com 32–36 px de altura e link para a página inicial.
-- Menu principal: **[A definir: itens do menu]**
+- Menu principal: (sugestão, com base nos módulos do Ciclo 1) Início (dashboard), Lançamentos (receitas e despesas), Contas, Cartões, Parcelamentos, Calendário e Relatórios.
 - Links: texto 500 em Tinta, com hover em Cobre. O item ativo fica em Cobre com um sublinhado de 2 px.
 - Botões de destaque: um único botão primário à direita, por exemplo "Começar". **[A definir: chamada principal]**
-- Posição do menu: cabeçalho horizontal no topo (site). Se for um sistema web, usar menu lateral à esquerda (ver item 8).
+- Posição do menu: menu lateral à esquerda, por ser um sistema web (ver item 8). O cabeçalho horizontal fica reservado para uma eventual página pública de apresentação.
 - Comportamento ao rolar a página: cabeçalho fixo, que fica mais baixo (de 72 para 60 px) e ganha fundo creme com borda inferior `#E8DCCF` após 16 px de rolagem.
 
 **Tablet**
@@ -215,9 +215,9 @@ Regras adicionais:
 - Organização dos menus: painel lateral à direita, com os itens em lista e o botão primário em destaque no fim.
 
 **Celular**
-- Tipo de menu: (sugestão) barra de navegação inferior com 4–5 atalhos, se for aplicativo ou sistema, ou menu em tela cheia, se for site.
+- Tipo de menu: barra de navegação inferior com 4–5 atalhos, já que a aplicação é um sistema instalável como PWA.
 - Menu compacto: logo tipográfico ou símbolo à esquerda e ícone de menu à direita, com 56 px de altura.
-- Atalhos principais: **[A definir]**
+- Atalhos principais: (sugestão) Início, Lançamentos, botão central "+" para novo lançamento, Calendário e Mais (demais módulos).
 - Comportamento de abertura e fechamento: abre deslizando em 250 ms e fecha pelo ✕, pela tecla Esc ou por um toque fora do menu. A página atrás não rola enquanto o menu está aberto.
 
 ## 7. ESTRUTURA DAS PÁGINAS
@@ -328,7 +328,7 @@ Regras gerais:
 ## 13. PRIVACIDADE E EXIBIÇÃO DE DADOS
 
 - Informações públicas: **[A definir]**
-- Informações privadas: **[A definir]** (dados financeiros pessoais são privados por padrão).
+- Informações privadas: todos os dados financeiros do usuário (receitas, despesas, contas, cartões, parcelamentos e saldos). Cada usuário acessa somente as próprias informações (ver [Ciclo 1](../ciclos/ciclo-1-mvp.md), item 2.1).
 - Dados que exigem autorização: **[A definir]**
 - Regras de exibição: (sugestão) opção de "ocultar valores" (ícone de olho) nos saldos. Mostrar só os últimos dígitos de contas e documentos. Seguir a LGPD.
 - Dados fictícios para demonstração: usar nomes e valores claramente fictícios, como "Maria Exemplo" e R$ 1.234,56. Nunca usar dados reais em telas de demonstração.
@@ -360,7 +360,7 @@ Regras gerais:
 
 - Sites de referência: **[A definir]**
 - Interfaces de inspiração: **[A definir]**
-- Prints ou imagens: versões aprovadas do logo em `florfin-v7.png` e `florfin-tipografia.png`.
+- Prints ou imagens: versões aprovadas do logo em [`docs/marca/florfin-v7.png`](../marca/florfin-v7.png) e [`docs/marca/florfin-tipografia.png`](../marca/florfin-tipografia.png).
 - Componentes que devem servir de referência: **[A definir]**
 - Elementos que devem ser reproduzidos: degradê Laranja → Cobre, formas arredondadas, fundo creme quente e a atmosfera do fundo escuro com brilho cobre no canto.
 - Elementos que não devem ser reproduzidos: o visual 3D e metálico e os contornos pretos grossos das referências geradas antes do redesenho.
