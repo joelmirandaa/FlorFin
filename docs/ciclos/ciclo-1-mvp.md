@@ -3,7 +3,7 @@
 **Tipo de documento:** Planejamento de ciclo\
 **Projeto:** FlorFin\
 **Versão:** 1.0\
-**Status:** Planejado\
+**Status:** Em implementação (iniciado em 01/12/2026). Regras adotadas: [ciclo-1-regras-financeiras.md](ciclo-1-regras-financeiras.md)\
 **Escopo:** Primeira versão da aplicação
 
 > **Importante:** este arquivo descreve o planejamento do Ciclo 1. Ele serve como referência para organizar e orientar uma futura implementação. A existência deste documento, por si só, não significa que o desenvolvimento esteja autorizado ou concluído. Qualquer início de implementação deverá ser confirmado pelo responsável pelo projeto.
