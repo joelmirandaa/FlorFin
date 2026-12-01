@@ -1,3 +1,5 @@
+# GUIA DE COMMITS — FLORFIN
+
 Siga rigorosamente o padrão de commits semânticos:
 
 `tipo: descrição curta do que foi feito`

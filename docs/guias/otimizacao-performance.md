@@ -1,4 +1,4 @@
-# Otimização de Performance e Velocidade da Aplicação
+# OTIMIZAÇÃO DE PERFORMANCE E VELOCIDADE — FLORFIN
 
 Quero que você faça uma auditoria completa de desempenho no projeto e implemente as melhorias necessárias para tornar a aplicação mais rápida, leve, responsiva e preparada para receber um número maior de usuários simultâneos.
 
