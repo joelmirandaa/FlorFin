@@ -1,8 +1,8 @@
-# AUDITORIA COMPLETA DE SEGURANÇA — AJUDA CÁ
+# AUDITORIA COMPLETA DE SEGURANÇA — FLORFIN
 
-Atue como um engenheiro de software sênior especializado em segurança de aplicações web, PHP, banco de dados, APIs e integrações de pagamento.
+Atue como um engenheiro de software sênior especializado em segurança de aplicações web, Java/Spring, React, banco de dados, APIs e integrações financeiras.
 
-Seu objetivo é realizar uma auditoria completa de segurança no projeto **Ajuda Cá (AjudaCaSaas)**. Analise o código-fonte, identifique vulnerabilidades, avalie os riscos e corrija os problemas encontrados.
+Seu objetivo é realizar uma auditoria completa de segurança no projeto **FlorFin**. Analise o código-fonte, identifique vulnerabilidades, avalie os riscos e corrija os problemas encontrados.
 
 Não se limite a procurar problemas superficialmente. Inspecione a implementação real, acompanhe o fluxo de dados entre frontend, backend e banco de dados e verifique se as proteções realmente funcionam.
 
@@ -16,8 +16,8 @@ Antes de modificar qualquer arquivo:
 - Mapeie as rotas, controllers, serviços, modelos e integrações.
 - Identifique os pontos de entrada de dados.
 - Analise a comunicação entre frontend, backend e banco de dados.
-- Identifique áreas administrativas e funcionalidades restritas.
-- Mapeie os fluxos de autenticação, autorização e pagamentos.
+- Identifique funcionalidades restritas e dados sensíveis.
+- Mapeie os fluxos de autenticação, autorização e integrações externas.
 
 Crie uma visão geral da arquitetura e identifique os principais pontos de risco.
 
@@ -28,7 +28,6 @@ Utilize como referência as recomendações da OWASP, especialmente OWASP Top 10
 Verifique:
 
 **Autenticação e autorização**
-- Proteção das áreas administrativas.
 - Validação de sessões.
 - Controle de acesso por perfil.
 - Prevenção contra acesso indevido a funcionalidades restritas.
@@ -75,49 +74,40 @@ Verifique:
 - Análise de permissões de diretórios.
 - Verificação de dependências desatualizadas ou vulneráveis.
 
-## 3. Auditoria do painel administrativo
+## 3. Isolamento dos dados entre usuários
 
-Analise todas as funcionalidades administrativas.
+A FlorFin guarda dados financeiros pessoais. O principal risco é um usuário conseguir ver ou alterar dados de outro.
 
 Verifique se:
 
-- As rotas administrativas exigem autenticação.
-- As permissões são verificadas no servidor.
-- Usuários comuns não conseguem executar ações administrativas.
-- A exclusão de registros exige autorização.
-- A alteração de status não pode ser manipulada externamente.
-- Os identificadores enviados pelo frontend são validados.
-- As operações administrativas não podem ser executadas diretamente sem autorização.
+- Todas as rotas da API exigem autenticação, exceto cadastro, login e recuperação de senha.
+- Cada consulta ao banco filtra os registros pelo usuário autenticado, e não por um identificador enviado pelo frontend.
+- Receitas, despesas, contas, cartões, parcelamentos e faturas de um usuário não podem ser lidos, editados ou excluídos por outro (IDOR).
+- Os valores calculados (saldo projetado, faturas, parcelas) são sempre recalculados no backend.
+- Alterações de situação (paga, pendente, atrasada) não podem ser forçadas por requisições manipuladas.
+- O fluxo de recuperação de senha não revela se um e-mail está cadastrado e usa tokens de uso único com prazo de validade.
 
-Teste especialmente as operações de cadastro, edição, exclusão e alteração de status.
+Teste especialmente as operações de cadastro, edição, exclusão e alteração de situação dos lançamentos.
 
-## 4. Auditoria da integração InfinitePay
+## 4. Auditoria das integrações externas
 
-Faça uma análise específica de toda a integração de pagamentos.
+Quando os ciclos seguintes forem implementados, analise as integrações de forma específica.
 
-Verifique:
+**Assistente Flor e WhatsApp (Ciclo 2)**
+- Como o número de telefone é vinculado à conta do usuário e se esse vínculo pode ser falsificado.
+- Se as requisições recebidas do WhatsApp têm a assinatura verificada antes de serem processadas.
+- Se a assistente só registra um lançamento depois da confirmação explícita do usuário.
+- Se mensagens e áudios maliciosos podem induzir a assistente a acessar dados de outro usuário ou executar ações não pedidas (prompt injection).
+- Se áudios e mensagens são armazenados apenas pelo tempo necessário.
 
-- Como os pagamentos são iniciados.
-- Como os valores são definidos.
-- Como a causa da doação é identificada.
-- Como o identificador da transação é armazenado.
-- Como o retorno do checkout é processado.
-- Como o sistema confirma que um pagamento realmente aconteceu.
-- Se existe possibilidade de falsificar uma confirmação de pagamento.
-- Se o usuário consegue alterar o valor ou a finalidade da transação.
-- Se existe possibilidade de reutilizar uma confirmação antiga.
-- Se há proteção contra processamento duplicado.
-- Se o sistema diferencia pagamento pendente, aprovado, recusado e cancelado.
+**Open Finance (Ciclo 3)**
+- Se a FlorFin nunca solicita ou armazena senhas bancárias.
+- Como os tokens de acesso do provedor são armazenados (criptografados, fora do código).
+- Se a revogação do consentimento interrompe de fato a sincronização.
+- Se há proteção contra importação duplicada de movimentações.
+- Se os retornos (webhooks) do provedor têm a origem validada.
 
-Analise especificamente a validação realizada por meio de:
-
-`POST https://api.checkout.infinitepay.io/payment_check`
-
-Verifique os parâmetros enviados, a resposta recebida, a validação dos dados e o comportamento do sistema diante de respostas inválidas.
-
-**Atenção especial:** não considere um simples redirecionamento do checkout ou uma mensagem enviada pelo frontend como confirmação de pagamento.
-
-Caso exista alguma validação sem autenticação criptográfica ou mecanismo confiável de confirmação, identifique o risco e proponha uma implementação segura, respeitando a documentação oficial da InfinitePay.
+**Atenção especial:** não considere uma mensagem enviada pelo frontend ou por um canal externo como confiável sem validação no backend.
 
 ## 5. Auditoria local do Git e gerenciamento de credenciais
 
@@ -141,19 +131,19 @@ Não considere que remover uma credencial do código atual resolve o problema se
 
 Não altere o histórico de commits automaticamente. Caso encontre credenciais expostas, identifique o problema e recomende a rotação das respectivas chaves.
 
-O repositório é privado. Não é necessário implementar configurações de proteção de branches, permissões administrativas ou políticas de segurança do GitHub.
+**O repositório é público.** Qualquer credencial que chegue a um commit deve ser considerada exposta e rotacionada imediatamente.
 
 ## 6. Testes e validação das correções
 
 Após identificar e corrigir as vulnerabilidades:
 
 - Teste os fluxos de autenticação.
-- Teste as permissões de usuários comuns e administradores.
+- Teste o isolamento de dados entre dois usuários diferentes.
 - Teste as operações CRUD.
 - Teste o envio de dados maliciosos.
 - Teste os uploads.
-- Teste as operações financeiras.
-- Teste as respostas inválidas da API de pagamento.
+- Teste os cálculos financeiros (saldos, faturas e parcelas).
+- Teste as respostas inválidas das integrações externas, quando existirem.
 - Verifique se as correções não quebraram funcionalidades existentes.
 
 Não execute testes destrutivos em dados reais de produção. Utilize um ambiente seguro e dados de teste.
@@ -164,7 +154,7 @@ Não considere uma vulnerabilidade corrigida apenas porque o código foi alterad
 
 Ao finalizar, documente os resultados em um arquivo:
 
-`docs/auditoria-seguranca.md`
+`docs/relatorios/auditoria-seguranca.md`
 
 O documento deverá apresentar:
 
@@ -198,6 +188,6 @@ Diferencie claramente vulnerabilidades confirmadas, possíveis riscos e recomend
 
 **Resultado esperado:**
 
-Entregar o Ajuda Cá com as vulnerabilidades identificadas e corrigidas, mantendo suas funcionalidades existentes, com validações efetivas no backend e um relatório técnico documentando todo o processo.
+Entregar a FlorFin com as vulnerabilidades identificadas e corrigidas, mantendo suas funcionalidades existentes, com validações efetivas no backend e um relatório técnico documentando todo o processo.
 
 A auditoria deve ser baseada no código real do projeto. Não marque itens como seguros sem verificar sua implementação.
