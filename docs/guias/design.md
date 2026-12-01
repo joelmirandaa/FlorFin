@@ -1,9 +1,9 @@
 # GUIA DE DESIGN E PADRÃO VISUAL — FLORFIN
 
 > Documento de referência para a identidade visual, a estrutura das interfaces e os padrões de componentes da FlorFin.
-> Versão 1.2 · 30/11/2026 · Baseado nas versões aprovadas do logo: **símbolo do vaso com a flor-moeda (v7)** e **logo tipográfico (só o nome)**.
+> Versão 1.3 · 30/11/2026 · Baseado nas versões aprovadas do logo: **símbolo do vaso com a flor-moeda (v7)** e **logo tipográfico (só o nome)**.
 >
-> **Legenda:** campos marcados como **(sugestão)** são propostas coerentes com a identidade e podem ser ajustados. Campos marcados como **[A produzir]** dependem de um arquivo que ainda não existe.
+> **Legenda:** campos marcados como **(sugestão)** são propostas coerentes com a identidade e podem ser ajustados.
 
 ## 1. IDENTIFICAÇÃO DO PROJETO
 
@@ -36,6 +36,7 @@
   | Horizontal (símbolo à esquerda + nome) | Cabeçalho do site/app, e-mail, documentos | `a-lockup.svg` |
   | Empilhado (símbolo acima + nome) | Telas de abertura, capas, redes sociais, materiais quadrados | `a-stacked-light.svg` / `a-stacked-dark.svg` |
   | Símbolo isolado | Ícone de app, avatar, selos. Usar a partir de 48 px | `a-symbol.svg` |
+  | Símbolo simplificado | Favicon e ícones pequenos, abaixo de 48 px | `a-symbol-small.svg` / `favicon/favicon.svg` |
   | Tipográfico — clara (principal) | "Flor" #2B1810 + "Fin" em degradê, sobre fundo claro | `florfin-tipografia-clara.svg` |
   | Tipográfico — escura | "Flor" #F7ECDF + "Fin" em degradê, sobre fundo escuro | `florfin-tipografia-escura.svg` |
   | Tipográfico — laranja e cobre | "Flor" #F26B1D + "Fin" #A8492A, sem degradê (impressão simples, brindes) | `florfin-tipografia-laranja.svg` |
@@ -45,7 +46,17 @@
 - Regras de utilização:
   - **Área de proteção:** deixar ao redor do logo um espaço livre igual à **altura da letra "F"** do nome. Nenhum texto, borda ou imagem deve entrar nesse espaço.
   - **Tamanho mínimo:** logo horizontal com 120 px de largura na tela (30 mm impresso). Logo tipográfico com 80 px (20 mm). Símbolo isolado com 48 px.
-  - **Abaixo de 48 px** (favicon, ícones pequenos): o vaso com a flor perde legibilidade. Usar uma versão simplificada só com a flor e a moeda. **[A produzir: versão simplificada do símbolo]**
+  - **Abaixo de 48 px** (favicon, ícones pequenos): o vaso com a flor perde legibilidade. Usar a versão simplificada, só com a flor e a moeda: 8 pétalas largas em Laranja Flor, moeda em Dourado Moeda com miolo em Laranja Queimado.
+    - De 24 a 47 px: [`docs/marca/a-symbol-small.svg`](../marca/a-symbol-small.svg), com o cifrão.
+    - Até 24 px: [`docs/marca/favicon/favicon.svg`](../marca/favicon/favicon.svg), sem o cifrão, que vira ruído nesse tamanho.
+    - Arquivos prontos para a web em [`docs/marca/favicon/`](../marca/favicon/): `favicon.ico` (16, 32 e 48 px), `favicon-16/32/48.png`, `apple-touch-icon.png` (180 px), `icon-192.png` e `icon-512.png` (PWA) e `app-icon.svg` (fundo creme com cantos arredondados).
+    - Uso no `<head>`:
+
+      ```html
+      <link rel="icon" href="/favicon.ico" sizes="48x48">
+      <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+      <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+      ```
   - **Fundos aprovados:** creme #FBF5EE, branco #FFFFFF, quase-preto #120C09 e laranja #F26B1D (este último só com o logo branco).
   - Sobre fotos, usar apenas a versão branca, numa área calma e escura da imagem.
 - Elementos visuais que devem ser preservados:
