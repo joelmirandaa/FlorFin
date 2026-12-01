@@ -1,26 +1,26 @@
 # GUIA DE DESIGN E PADRÃO VISUAL — FLORFIN
 
 > Documento de referência para a identidade visual, a estrutura das interfaces e os padrões de componentes da FlorFin.
-> Versão 1.1 · 30/11/2026 · Baseado nas versões aprovadas do logo: **símbolo do vaso com a flor-moeda (v7)** e **logo tipográfico (só o nome)**.
+> Versão 1.2 · 30/11/2026 · Baseado nas versões aprovadas do logo: **símbolo do vaso com a flor-moeda (v7)** e **logo tipográfico (só o nome)**.
 >
-> **Legenda:** campos marcados como **[A definir]** dependem de informações do projeto que ainda não foram passadas. Campos marcados como **(sugestão)** são propostas coerentes com a identidade e podem ser ajustados.
+> **Legenda:** campos marcados como **(sugestão)** são propostas coerentes com a identidade e podem ser ajustados. Campos marcados como **[A produzir]** dependem de um arquivo que ainda não existe.
 
 ## 1. IDENTIFICAÇÃO DO PROJETO
 
 - Nome do projeto: FlorFin
 - Descrição: aplicação de gestão financeira pessoal. O usuário registra receitas, despesas, contas, cartões e parcelamentos, e a FlorFin mostra a situação atual e uma projeção dos próximos dias e meses (ver [Ciclo 1](../ciclos/ciclo-1-mvp.md)).
 - Objetivo principal: ajudar o usuário a entender quanto possui, quanto já está comprometido e quanto ainda pode gastar.
-- Público-alvo: **[A definir]**
+- Público-alvo: (sugestão) adultos brasileiros que querem organizar as finanças do dia a dia, principalmente quem tem renda variável ou de várias fontes (trabalhos extras, corridas por aplicativo, benefícios) e usa o celular como principal dispositivo.
 - Localização ou região de atuação: Brasil (valores em reais e, no Ciclo 3, Open Finance Brasil).
 - Tipo de aplicação: ( ) Site (X) Sistema Web ( ) SaaS (X) Aplicativo ( ) Outro: sistema web responsivo, instalável como PWA, com prioridade para celulares.
 - Tecnologias utilizadas (proposta do Ciclo 1, ainda a aprovar): React + TypeScript no frontend, Spring Boot + Java no backend, PostgreSQL, API REST.
 - Frameworks e bibliotecas (proposta do Ciclo 1, ainda a aprovar): Tailwind CSS, Spring Security, Chart.js.
-- Responsável pelo projeto: **[A definir]**
+- Responsável pelo projeto: [@joelmirandaa](https://github.com/joelmirandaa).
 
 ## 2. IDENTIDADE VISUAL
 
 - Nome da marca: **FlorFin**. A grafia é sempre com "F" maiúsculo nas duas partes, sem espaço: "FlorFin". Nunca usar "Florfin", "Flor Fin" ou "FLORFIN".
-- Slogan: **[A definir]**
+- Slogan: **O dinheiro que floresce.**
 - Descrição da identidade: o dinheiro que floresce. O símbolo é uma flor plantada num vaso, com uma **moeda no lugar do miolo**. Ele representa dinheiro cuidado com paciência, que cresce. O nome é dividido em duas cores: **"Flor"** (o cuidado, o crescimento) e **"Fin"** (as finanças, em laranja com degradê).
 - Personalidade visual: ( ) Moderna ( ) Minimalista ( ) Corporativa ( ) Tecnológica (X) Acolhedora (X) Outro: **calorosa, otimista e próxima**, com acabamento moderno e limpo.
 - Logo oficial: arquivos vetoriais (SVG), com as letras já convertidas em contornos:
@@ -206,7 +206,7 @@ Regras adicionais:
 - Logo: versão horizontal à esquerda, com 32–36 px de altura e link para a página inicial.
 - Menu principal: (sugestão, com base nos módulos do Ciclo 1) Início (dashboard), Lançamentos (receitas e despesas), Contas, Cartões, Parcelamentos, Calendário e Relatórios.
 - Links: texto 500 em Tinta, com hover em Cobre. O item ativo fica em Cobre com um sublinhado de 2 px.
-- Botões de destaque: um único botão primário à direita, por exemplo "Começar". **[A definir: chamada principal]**
+- Botões de destaque: um único botão primário. Na aplicação, "Novo lançamento". Na página pública de apresentação, "Começar agora".
 - Posição do menu: menu lateral à esquerda, por ser um sistema web (ver item 8). O cabeçalho horizontal fica reservado para uma eventual página pública de apresentação.
 - Comportamento ao rolar a página: cabeçalho fixo, que fica mais baixo (de 72 para 60 px) e ganha fundo creme com borda inferior `#E8DCCF` após 16 px de rolagem.
 
@@ -222,26 +222,91 @@ Regras adicionais:
 
 ## 7. ESTRUTURA DAS PÁGINAS
 
-**[A definir]** As páginas ainda não foram especificadas. Para cada uma, preencher:
+As páginas abaixo cobrem o [Ciclo 1](../ciclos/ciclo-1-mvp.md). Regras comuns a todas:
 
-**Página: [Nome da página]**
+- Estados de carregamento: Skeleton Loading com o formato dos componentes reais (item 5).
+- Estados vazios: ilustração simples de um broto ou de uma flor ainda fechada, em laranja e cobre, com uma frase de incentivo e um botão de ação.
+- Estados de erro: alerta no topo do conteúdo explicando o que aconteceu e como resolver, com o botão "Tentar de novo". Os dados já carregados continuam visíveis.
+- Valores: sempre em R$ 1.234,56, com números tabulares, sinal + ou − e respeitando a opção "ocultar valores".
 
-- Objetivo:
-- Público:
-- Título principal:
-- Descrição:
+**Página: Entrar e Criar conta**
+
+- Objetivo: permitir que o usuário crie uma conta, entre e recupere a senha.
+- Público: novos usuários e usuários que voltam.
+- Título principal: "Que bom te ver por aqui" (entrar) e "Vamos plantar a sua primeira flor" (criar conta).
+- Seções: logo empilhado, formulário e link para alternar entre entrar e criar conta.
+- Componentes: campos de e-mail e senha (com botão de mostrar senha), botão primário em largura total.
+- Botões e ações: "Entrar", "Criar conta", "Esqueci minha senha".
+- Imagens e ilustrações: no desktop, metade da tela com fundo Noite e o brilho cobre no canto. No celular, só o logo.
+- Comportamentos e interações: validação ao sair de cada campo. A recuperação de senha sempre mostra a mesma mensagem, sem revelar se o e-mail está cadastrado.
+- Regras específicas: nenhuma informação financeira aparece antes do login.
+
+**Página: Início (dashboard)**
+
+- Objetivo: mostrar em segundos quanto o usuário tem, quanto já está comprometido e quanto ainda pode gastar.
+- Título principal: "Olá, [nome]" com o mês atual.
 - Seções:
-- Componentes:
-- Botões e ações:
-- Imagens e ilustrações:
-- Informações que devem aparecer:
-- Comportamentos e interações:
-- Estados de carregamento:
-- Estados vazios: (sugestão) ilustração simples de um broto ou de uma flor ainda fechada, em laranja e cobre, com uma frase de incentivo e um botão de ação.
-- Estados de erro:
-- Regras específicas:
+  1. Cartão de destaque (degradê Laranja → Cobre) com o **valor disponível para gastar** e o saldo projetado para o fim do mês.
+  2. Resumo do mês: receitas recebidas e previstas, despesas pagas e pendentes, total comprometido.
+  3. Próximos vencimentos e próximos recebimentos (7 dias).
+  4. Situação das faturas dos cartões.
+  5. Gráficos de despesas por categoria e evolução do saldo.
+- Botões e ações: "Novo lançamento" (primário), ícone de olho para ocultar valores, seletor de mês.
+- Comportamentos e interações: tocar em um vencimento abre o lançamento. Marcar como pago direto da lista, com confirmação.
+- Estados vazios: "Seu jardim ainda está vazio. Cadastre sua primeira receita para começar." com o botão "Cadastrar receita".
+- Regras específicas: deixar claro que o saldo é o informado pelo usuário, e não o saldo real do banco (ver Ciclo 1, item 3).
 
-Repetir esta estrutura para todas as páginas do projeto.
+**Página: Lançamentos**
+
+- Objetivo: listar, cadastrar e editar receitas e despesas.
+- Seções: filtros (mês, tipo, categoria, conta, situação), lista agrupada por dia e totais do período.
+- Componentes: abas "Todos", "Receitas" e "Despesas"; tabela no desktop e lista de cartões no celular; formulário de lançamento em modal (desktop) ou tela cheia (celular).
+- Botões e ações: "Nova receita", "Nova despesa", "Marcar como pago/recebido", editar e excluir.
+- Informações que devem aparecer: descrição, categoria, valor, data, conta ou cartão, frequência e situação (prevista, recebida, pendente, paga ou atrasada).
+- Regras específicas: despesas atrasadas aparecem com ícone e o texto "Atrasada", não só em vermelho. A exclusão de um lançamento recorrente pergunta se é só este ou também os próximos.
+
+**Página: Contas**
+
+- Objetivo: cadastrar bancos, contas e dinheiro em espécie e acompanhar o saldo de cada um.
+- Componentes: cartões de conta com nome, instituição, saldo e data de referência do saldo.
+- Botões e ações: "Nova conta", "Atualizar saldo", ver movimentações.
+- Regras específicas: mostrar a data em que o saldo foi informado ("Saldo informado em 12/11"). No Ciclo 1, nenhuma conta é conectada ao banco.
+
+**Página: Cartões**
+
+- Objetivo: acompanhar limite, fatura atual e próximas faturas de cada cartão.
+- Componentes: cartão visual com nome e instituição, barra de limite usado, fatura atual (aberta ou fechada) e lista de compras da fatura.
+- Botões e ações: "Novo cartão", "Nova compra", navegar entre faturas, "Marcar fatura como paga".
+- Informações que devem aparecer: limite total e disponível, dia de fechamento, dia de vencimento e valor de cada fatura.
+- Regras específicas: diferenciar claramente limite, fatura e impacto no orçamento do mês.
+
+**Página: Parcelamentos**
+
+- Objetivo: acompanhar compras e compromissos parcelados até o fim.
+- Componentes: lista com descrição, valor da parcela, progresso ("4 de 10"), barra de progresso e data da última parcela.
+- Botões e ações: "Novo parcelamento", ver cronograma.
+- Abas: "Ativos" e "Finalizados".
+- Microinteração: ao quitar a última parcela, a flor "desabrocha" (item 11).
+
+**Página: Calendário**
+
+- Objetivo: ver os acontecimentos financeiros por data.
+- Componentes: calendário mensal com marcadores (verde para entradas, Laranja Queimado para saídas, ícone para faturas) e lista do dia selecionado.
+- Comportamentos e interações: tocar em um dia mostra os lançamentos dele. No celular, o calendário fica compacto no topo e a lista abaixo.
+- Regras específicas: os marcadores também usam formas ou ícones diferentes, não só a cor.
+
+**Página: Relatórios**
+
+- Objetivo: consultar o histórico e entender para onde o dinheiro foi.
+- Seções: resumo mensal, gastos por categoria, evolução do saldo, contas pagas e pendentes, parcelamentos ativos e finalizados.
+- Componentes: seletor de período, gráficos (Chart.js) e tabelas.
+- Regras específicas: todo gráfico tem a tabela de dados acessível logo abaixo (ou em "Ver dados").
+
+**Página: Perfil e configurações**
+
+- Objetivo: gerenciar dados da conta, categorias e preferências.
+- Seções: dados pessoais, alterar senha, categorias, tema (claro, escuro ou automático), ocultar valores por padrão, sair e excluir conta.
+- Regras específicas: excluir a conta exige confirmação digitando a palavra "EXCLUIR" e explica quais dados serão apagados (LGPD).
 
 ## 8. LAYOUT E ORGANIZAÇÃO
 
@@ -317,8 +382,8 @@ Regras gerais:
 - Formato preferencial: SVG para logo, ícones e ilustrações. WebP/AVIF para fotos, com JPG de reserva. PNG só quando precisar de transparência e não puder ser vetor.
 - Proporções: 16:9 (destaques), 4:3 (cartões), 1:1 (perfil e redes) e 4:5 (posts verticais).
 - Tratamento de imagens: leve aquecimento das cores. Para textos sobre fotos, aplicar uma sobreposição em degradê `#120C09` (70% → 0%).
-- Utilização de vídeos: **[A definir]**. Se houver, sem som automático, com legendas e uma imagem de capa.
-- Origem dos recursos: **[A definir]** (banco de imagens licenciado ou produção própria).
+- Utilização de vídeos: não previstos no Ciclo 1. Se forem usados depois (por exemplo, em tutoriais), sem som automático, com legendas e uma imagem de capa.
+- Origem dos recursos: (sugestão) ilustrações de produção própria, seguindo o estilo do símbolo. Fotos só de bancos com licença comercial (por exemplo, Unsplash ou Pexels), sempre com a origem registrada.
 - Regras de otimização: imagens com até 200 KB, `loading="lazy"` abaixo da dobra, `srcset` responsivo e SVGs otimizados.
 - Elementos que não devem ser utilizados:
   - Notas e moedas de dinheiro em pilhas.
@@ -327,41 +392,45 @@ Regras gerais:
 
 ## 13. PRIVACIDADE E EXIBIÇÃO DE DADOS
 
-- Informações públicas: **[A definir]**
+- Informações públicas: apenas a página de apresentação, a Política de Privacidade e os Termos de Uso. Nenhum dado de usuário é público.
 - Informações privadas: todos os dados financeiros do usuário (receitas, despesas, contas, cartões, parcelamentos e saldos). Cada usuário acessa somente as próprias informações (ver [Ciclo 1](../ciclos/ciclo-1-mvp.md), item 2.1).
-- Dados que exigem autorização: **[A definir]**
+- Dados que exigem autorização: todos os dados da aplicação exigem login. No Ciclo 2, o vínculo do WhatsApp exige confirmação do usuário; no Ciclo 3, os dados bancários exigem consentimento explícito pelo Open Finance.
 - Regras de exibição: (sugestão) opção de "ocultar valores" (ícone de olho) nos saldos. Mostrar só os últimos dígitos de contas e documentos. Seguir a LGPD.
 - Dados fictícios para demonstração: usar nomes e valores claramente fictícios, como "Maria Exemplo" e R$ 1.234,56. Nunca usar dados reais em telas de demonstração.
-- Restrições específicas: **[A definir]**
+- Restrições específicas: não exibir valores em notificações da tela de bloqueio por padrão; não enviar dados financeiros por e-mail; nunca pedir ou mostrar senhas bancárias.
 
 ## 14. TOM DE VOZ E TEXTOS
 
-- Personalidade da comunicação: **[A definir com a equipe]**. (Sugestão coerente com a marca: acolhedora, encorajadora e clara, como alguém que ajuda o seu dinheiro a florescer, sem julgar.)
+- Personalidade da comunicação: acolhedora, encorajadora e clara, como alguém que ajuda o seu dinheiro a florescer, sem julgar.
 - Linguagem: português do Brasil, simples e direto, sem "economês".
-- Formalidade: **[A definir]**
-- Termos preferenciais: **[A definir]**
-- Termos que devem ser evitados: **[A definir]**
-- Exemplos de títulos: **[A definir]**
-- Exemplos de mensagens: **[A definir]**
-- Padrão de notificações: **[A definir]**
+- Formalidade: informal e respeitosa. Tratar o usuário por "você", sem gírias, sem excesso de exclamações e no máximo um emoji em mensagens de comemoração.
+- Termos preferenciais: "lançamento", "receita", "despesa", "disponível para gastar", "comprometido", "previsto", "fatura", "parcela".
+- Termos que devem ser evitados: jargão financeiro ("fluxo de caixa", "passivo", "provisionamento"), termos que culpam ("você gastou demais", "descontrole", "dívida" em tom de alerta) e anglicismos desnecessários ("budget", "cashback" quando houver termo em português).
+- Exemplos de títulos: "Seu mês até agora", "Próximos vencimentos", "Para onde foi o dinheiro", "Seu jardim financeiro".
+- Exemplos de mensagens:
+  - Sucesso: "Despesa salva. Seu saldo projetado já foi atualizado."
+  - Erro: "Não conseguimos salvar agora. Verifique sua conexão e tente de novo."
+  - Atraso: "A conta de energia venceu ontem. Quer marcar como paga?"
+  - Conquista: "Última parcela paga! Esse compromisso terminou. 🌸"
+- Padrão de notificações: curtas (até 2 linhas), começando pelo que importa e com uma ação clara. Lembretes de vencimento 3 dias antes e no dia, em horário comercial. Nunca mais de uma notificação por dia sobre o mesmo assunto.
 
 ## 15. RODAPÉ
 
 - Logo: versão tipográfica (clara sobre fundo creme ou escura sobre fundo Noite `#120C09`), com 28–32 px de altura.
-- Informações institucionais: **[A definir]**
-- Links: **[A definir]**
-- Contatos: **[A definir]**
-- Redes sociais: **[A definir]**. Usar ícones de contorno no mesmo estilo da interface.
-- Políticas: **[A definir]** (Política de Privacidade e Termos de Uso são recomendados para serviços financeiros).
-- Créditos: **[A definir]**
+- Informações institucionais: "FlorFin — o dinheiro que floresce." e o ano (© 2026 FlorFin).
+- Links: Início, Como funciona, Perguntas frequentes, Política de Privacidade e Termos de Uso.
+- Contatos: um e-mail de suporte, a ser criado antes do lançamento. Até lá, o rodapé mostra só os links.
+- Redes sociais: ainda não existem perfis oficiais. Quando forem criados (sugestão: Instagram), usar ícones de contorno no mesmo estilo da interface.
+- Políticas: Política de Privacidade (LGPD) e Termos de Uso, obrigatórias antes do lançamento por se tratar de dados financeiros.
+- Créditos: "Feito com cuidado no Brasil." e, quando houver, os créditos das fotos usadas.
 - Elementos adicionais: (sugestão) rodapé em fundo Noite `#120C09` com o brilho radial cobre no canto, mantendo a mesma atmosfera da versão escura do logo.
 
 ## 16. REFERÊNCIAS VISUAIS
 
-- Sites de referência: **[A definir]**
-- Interfaces de inspiração: **[A definir]**
+- Sites de referência: (sugestão) Mobills e Organizze, pela clareza das telas de lançamentos e faturas; Nubank, pela simplicidade e pelo uso de uma única cor de marca forte.
+- Interfaces de inspiração: (sugestão) aplicativos de hábito e bem-estar, como Headspace, pelo tom acolhedor, pelas ilustrações e pelas microinterações de progresso.
 - Prints ou imagens: versões aprovadas do logo em [`docs/marca/florfin-v7.png`](../marca/florfin-v7.png) e [`docs/marca/florfin-tipografia.png`](../marca/florfin-tipografia.png).
-- Componentes que devem servir de referência: **[A definir]**
+- Componentes que devem servir de referência: o cartão de destaque do saldo, a barra de limite do cartão, a barra de progresso dos parcelamentos e o calendário com marcadores (todos descritos no item 7).
 - Elementos que devem ser reproduzidos: degradê Laranja → Cobre, formas arredondadas, fundo creme quente e a atmosfera do fundo escuro com brilho cobre no canto.
 - Elementos que não devem ser reproduzidos: o visual 3D e metálico e os contornos pretos grossos das referências geradas antes do redesenho.
 
