@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="FlorFin: o dinheiro que floresce." />
+    <meta name="theme-color" content="#FBF5EE" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <title>FlorFin</title>
+    <script>
+      // Aplica o tema antes de pintar a tela, para não piscar.
+      (function () {
+        var pref = localStorage.getItem('florfin:tema') || 'auto'
+        var dark = pref === 'escuro' || (pref === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)
+        if (dark) document.documentElement.classList.add('dark')
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

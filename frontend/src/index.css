@@ -1,0 +1,230 @@
+@import 'tailwindcss';
+
+/* Tema por classe (.dark no <html>), escolhido em Perfil: claro, escuro ou automático. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens da FlorFin (docs/guias/design.md, itens 3 e 17).
+ * As cores semânticas mudam no modo escuro; as cores da marca são fixas.
+ */
+:root {
+  --c-bg: #fbf5ee;
+  --c-section: #f4e9dc;
+  --c-surface: #ffffff;
+  --c-surface-2: #fbf5ee;
+  --c-ink: #2b1810;
+  --c-ink-2: #6b5548;
+  --c-line: #e8dccf;
+  --c-brand: #c2501b;
+  --c-brand-hover: #a8492a;
+  --c-on-brand: #ffffff;
+  --c-accent: #a8492a;
+  --c-hover: #f4e9dc;
+  --c-selected: #fbeadf;
+  --c-success: #2e7d46;
+  --c-success-bg: #e6f2e7;
+  --c-warning: #9a6212;
+  --c-warning-bg: #fff3dc;
+  --c-danger: #c62828;
+  --c-danger-bg: #fdecea;
+  --c-info: #2f6690;
+  --c-info-bg: #e7f0f7;
+  --c-skeleton: #f0e4d6;
+  --c-skeleton-shine: #f8efe5;
+  --c-disabled-bg: #e8dccf;
+  --c-disabled-ink: #9c8a7d;
+  --shadow-card: 0 1px 2px rgb(43 24 16 / 0.06), 0 4px 16px rgb(43 24 16 / 0.06);
+  --shadow-raised: 0 4px 12px rgb(168 73 42 / 0.25);
+  color-scheme: light;
+}
+
+.dark {
+  --c-bg: #120c09;
+  --c-section: #1a120e;
+  --c-surface: #1e1612;
+  --c-surface-2: #2a1f19;
+  --c-ink: #f7ecdf;
+  --c-ink-2: #b9a898;
+  --c-line: #3a2c24;
+  --c-brand: #f26b1d;
+  --c-brand-hover: #ffa24a;
+  --c-on-brand: #120c09;
+  --c-accent: #ffa24a;
+  --c-hover: #2a1f19;
+  --c-selected: #3a2418;
+  --c-success: #7cc98a;
+  --c-success-bg: #16261a;
+  --c-warning: #f2c36b;
+  --c-warning-bg: #2b2210;
+  --c-danger: #ff8a80;
+  --c-danger-bg: #2e1513;
+  --c-info: #8dbbe0;
+  --c-info-bg: #13202b;
+  --c-skeleton: #2a1f19;
+  --c-skeleton-shine: #362820;
+  --c-disabled-bg: #2a1f19;
+  --c-disabled-ink: #6b5548;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+  --shadow-raised: 0 4px 12px rgb(242 107 29 / 0.25);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-bg: var(--c-bg);
+  --color-section: var(--c-section);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-line: var(--c-line);
+  --color-brand: var(--c-brand);
+  --color-brand-hover: var(--c-brand-hover);
+  --color-on-brand: var(--c-on-brand);
+  --color-accent: var(--c-accent);
+  --color-hover: var(--c-hover);
+  --color-selected: var(--c-selected);
+  --color-success: var(--c-success);
+  --color-success-bg: var(--c-success-bg);
+  --color-warning: var(--c-warning);
+  --color-warning-bg: var(--c-warning-bg);
+  --color-danger: var(--c-danger);
+  --color-danger-bg: var(--c-danger-bg);
+  --color-info: var(--c-info);
+  --color-info-bg: var(--c-info-bg);
+  --color-disabled-bg: var(--c-disabled-bg);
+  --color-disabled-ink: var(--c-disabled-ink);
+
+  /* Cores fixas da marca */
+  --color-laranja: #f26b1d;
+  --color-queimado: #c2501b;
+  --color-cobre: #a8492a;
+  --color-cobre-profundo: #7a2e17;
+  --color-pessego: #ffa24a;
+  --color-dourado: #ffb340;
+  --color-verde: #4e9443;
+  --color-verde-raiz: #1e5532;
+  --color-tinta: #2b1810;
+  --color-creme: #f7ecdf;
+  --color-noite: #120c09;
+
+  --radius-campo: 10px;
+  --radius-botao: 12px;
+  --radius-cartao: 16px;
+  --radius-modal: 20px;
+
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
+
+  --ease-organic: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  html {
+    background: var(--c-bg);
+    color: var(--c-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    font-weight: 700;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--c-brand);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background: var(--c-selected);
+  }
+}
+
+@layer components {
+  .gradiente-marca {
+    background-image: linear-gradient(135deg, #ffa24a 0%, #f26b1d 55%, #a8492a 100%);
+  }
+
+  /* Cartão de destaque com texto branco: começa no Laranja Queimado para manter contraste AA (4,7:1). */
+  .gradiente-destaque {
+    background:
+      radial-gradient(circle at 100% 0%, rgb(255 162 74 / 0.45) 0%, rgb(255 162 74 / 0) 45%),
+      linear-gradient(135deg, #c2501b 0%, #a8492a 60%, #7a2e17 100%);
+  }
+
+  .gradiente-botao {
+    background-image: linear-gradient(135deg, #c2501b 0%, #a8492a 100%);
+  }
+
+  .brilho-cobre {
+    background:
+      radial-gradient(circle at 100% 0%, rgb(194 80 27 / 0.55) 0%, rgb(194 80 27 / 0) 55%),
+      #120c09;
+  }
+
+  .numeros {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--c-skeleton) 25%,
+      var(--c-skeleton-shine) 50%,
+      var(--c-skeleton) 75%
+    );
+    background-size: 200% 100%;
+    animation: shine 1.4s linear infinite;
+  }
+}
+
+@keyframes shine {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes desabrochar {
+  0% {
+    transform: scale(0.4) rotate(-20deg);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.1) rotate(4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+.desabrochar {
+  animation: desabrochar 600ms var(--ease-organic) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
