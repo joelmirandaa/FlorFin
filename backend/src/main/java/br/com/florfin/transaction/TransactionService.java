@@ -130,6 +130,12 @@ public class TransactionService {
         }
         UUID categoryId = refs.optionalCategory(userId, data.categoryId(), data.kind());
         UUID accountId = refs.optionalAccount(userId, data.accountId());
+        if (card == null && accountId == null && tx.getStatus() == TransactionStatus.CONCLUIDA) {
+            // Um lançamento concluído sem conta sumiria do saldo sem estorno visível.
+            throw new BusinessException(tx.getKind() == Kind.RECEITA
+                    ? "Esta receita já foi recebida: escolha a conta em que o valor entrou."
+                    : "Esta despesa já foi paga: escolha a conta de onde o valor saiu.");
+        }
 
         tx.setDueDate(data.date());
         List<Transaction> targets = new ArrayList<>();
@@ -164,12 +170,49 @@ public class TransactionService {
         if (tx.getInstallmentPlanId() != null) {
             throw new BusinessException("Esta é uma parcela. Para excluir, use a tela de parcelamentos.");
         }
+        // Excluir um lançamento concluído desfaz o efeito dele no saldo: como o saldo é calculado a partir
+        // dos lançamentos, não sobra nenhuma movimentação para estornar à parte.
+        transactions.delete(tx);
         if (scope == Scope.FOLLOWING && tx.getSeriesId() != null) {
-            transactions.deleteAll(transactions.findByUserIdAndSeriesIdAndDueDateGreaterThanEqual(
-                    userId, tx.getSeriesId(), tx.getDueDate()));
-        } else {
-            transactions.delete(tx);
+            // Das próximas ocorrências, só as pendentes saem: o que já foi pago ou recebido é histórico.
+            deletePendingSeries(userId, tx.getSeriesId(), tx.getDueDate());
         }
+    }
+
+    /**
+     * Cria a série de receitas previstas do recebimento regular de uma conta (ex.: salário todo dia 5).
+     * As ocorrências ficam pendentes: só entram no saldo quando o recebimento é confirmado.
+     */
+    @Transactional
+    public List<Transaction> createIncomeSeries(UUID userId, UUID accountId, UUID seriesId, String description,
+            BigDecimal amount, Frequency frequency, LocalDate firstDate, LocalDate notBefore) {
+        // As datas partem sempre da primeira ocorrência (ex.: todo dia 31 volta ao 31 nos meses longos);
+        // notBefore pula as ocorrências que já existem ou já passaram.
+        int start = 0;
+        while (frequency != Frequency.UNICA && frequency.occurrence(firstDate, start).isBefore(notBefore)) {
+            start++;
+        }
+        List<Transaction> created = new ArrayList<>();
+        for (int i = start; i < start + occurrences(frequency); i++) {
+            Transaction tx = new Transaction(userId, Kind.RECEITA);
+            tx.setDescription(description);
+            tx.setAmount(Money.of(amount));
+            tx.setDueDate(frequency.occurrence(firstDate, i));
+            tx.setFrequency(frequency);
+            tx.setSeriesId(seriesId);
+            tx.setAccountId(accountId);
+            created.add(transactions.save(tx));
+        }
+        return created;
+    }
+
+    /** Exclui as ocorrências ainda pendentes de uma série a partir da data. As concluídas ficam no histórico. */
+    @Transactional
+    public void deletePendingSeries(UUID userId, UUID seriesId, LocalDate from) {
+        transactions.deleteAll(transactions.findByUserIdAndSeriesIdAndDueDateGreaterThanEqual(userId, seriesId, from)
+                .stream()
+                .filter(other -> other.getStatus() == TransactionStatus.PENDENTE)
+                .toList());
     }
 
     /** Marca como paga (despesa) ou recebida (receita). O valor efetivo pode ser diferente do previsto. */
@@ -209,6 +252,7 @@ public class TransactionService {
             case UNICA -> 1;
             case MENSAL -> horizonMonths;
             case SEMANAL -> horizonMonths * 52 / 12;
+            case QUINZENAL -> horizonMonths * 26 / 12;
             case ANUAL -> 3;
         };
     }

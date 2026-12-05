@@ -13,6 +13,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
     List<Transaction> findByUserId(UUID userId);
 
+    boolean existsByUserIdAndAccountIdAndStatus(UUID userId, UUID accountId, TransactionStatus status);
+
+    List<Transaction> findByUserIdAndSeriesId(UUID userId, UUID seriesId);
+
     List<Transaction> findByUserIdAndDueDateBetweenOrderByDueDateAscDescriptionAsc(
             UUID userId, LocalDate from, LocalDate to);
 

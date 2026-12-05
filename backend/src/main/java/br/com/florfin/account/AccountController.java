@@ -2,13 +2,16 @@ package br.com.florfin.account;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 
 import br.com.florfin.finance.Ledger;
 import br.com.florfin.finance.LedgerLoader;
+import br.com.florfin.transaction.Frequency;
 import br.com.florfin.user.CurrentUser;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -28,8 +31,41 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/accounts")
 public class AccountController {
 
+    /** Recebimento regular configurado na conta. */
+    public record RecurringIncomeDto(String description, BigDecimal amount, Frequency frequency, LocalDate firstDate) {
+    }
+
+    /**
+     * Conta com o saldo calculado. {@code expectedIncome} é o que ainda está previsto para entrar no mês
+     * atual (não faz parte do saldo); {@code hasMovements} indica se ela pode ser excluída.
+     */
     public record AccountDto(UUID id, String name, String institution, AccountType type, BigDecimal initialBalance,
-            LocalDate balanceDate, BigDecimal balance, boolean archived) {
+            LocalDate balanceDate, BigDecimal balance, boolean archived, RecurringIncomeDto recurringIncome,
+            BigDecimal expectedIncome, LocalDate nextIncomeDate, boolean hasMovements) {
+
+        public static AccountDto from(Account account, Ledger ledger) {
+            RecurringIncomeDto income = account.hasRecurringIncome()
+                    ? new RecurringIncomeDto(account.getIncomeDescription(), account.getIncomeAmount(),
+                            account.getIncomeFrequency(), account.getIncomeFirstDate())
+                    : null;
+            return new AccountDto(account.getId(), account.getName(), account.getInstitution(), account.getType(),
+                    account.getInitialBalance(), account.getBalanceDate(), ledger.accountBalance(account),
+                    account.isArchived(), income, ledger.expectedIncome(account, YearMonth.from(ledger.today())),
+                    ledger.nextIncomeDate(account).orElse(null), ledger.hasMovements(account));
+        }
+    }
+
+    public record IncomeRequest(
+            @Size(max = 120, message = "Use até 120 caracteres.") String description,
+            @DecimalMin(value = "0.01", message = "O valor precisa ser maior que zero.")
+            @Digits(integer = 12, fraction = 2, message = "Valor inválido.") BigDecimal amount,
+            LocalDate date,
+            Boolean recurring,
+            Frequency frequency) {
+
+        AccountService.IncomeData toData() {
+            return new AccountService.IncomeData(description, amount, date, Boolean.TRUE.equals(recurring), frequency);
+        }
     }
 
     public record AccountRequest(
@@ -38,10 +74,12 @@ public class AccountController {
             @NotNull(message = "Escolha o tipo.") AccountType type,
             @NotNull(message = "Informe o saldo.") @Digits(integer = 12, fraction = 2, message = "Valor inválido.")
             BigDecimal initialBalance,
-            @NotNull(message = "Informe a data do saldo.") LocalDate balanceDate) {
+            @NotNull(message = "Informe a data do saldo.") LocalDate balanceDate,
+            @Valid IncomeRequest income) {
 
         AccountService.AccountData toData() {
-            return new AccountService.AccountData(name, institution, type, initialBalance, balanceDate);
+            return new AccountService.AccountData(name, institution, type, initialBalance, balanceDate,
+                    income == null ? null : income.toData());
         }
     }
 
@@ -96,8 +134,6 @@ public class AccountController {
     }
 
     private static AccountDto toDto(Account account, Ledger ledger) {
-        return new AccountDto(account.getId(), account.getName(), account.getInstitution(), account.getType(),
-                account.getInitialBalance(), account.getBalanceDate(), ledger.accountBalance(account),
-                account.isArchived());
+        return AccountDto.from(account, ledger);
     }
 }

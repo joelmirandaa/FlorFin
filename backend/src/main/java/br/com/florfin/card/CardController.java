@@ -46,7 +46,8 @@ public class CardController {
     }
 
     public record CardDto(UUID id, String name, String institution, BigDecimal creditLimit, int closingDay,
-            int dueDay, UUID paymentAccountId, boolean archived, BigDecimal availableLimit, InvoiceDto currentInvoice) {
+            int dueDay, UUID paymentAccountId, boolean archived, BigDecimal availableLimit, InvoiceDto currentInvoice,
+            BigDecimal futureInstallments) {
     }
 
     public record InvoiceDetailDto(InvoiceDto invoice, List<TransactionDto> purchases, String previousMonth,
@@ -166,6 +167,7 @@ public class CardController {
     private static CardDto toDto(Card card, Ledger ledger) {
         return new CardDto(card.getId(), card.getName(), card.getInstitution(), card.getCreditLimit(),
                 card.getClosingDay(), card.getDueDay(), card.getPaymentAccountId(), card.isArchived(),
-                ledger.availableLimit(card), InvoiceDto.from(ledger.currentInvoice(card)));
+                ledger.availableLimit(card), InvoiceDto.from(ledger.currentInvoice(card)),
+                ledger.futureInstallments(card, ledger.currentInvoice(card).month()));
     }
 }

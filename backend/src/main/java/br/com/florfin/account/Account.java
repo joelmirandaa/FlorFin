@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import br.com.florfin.transaction.Frequency;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -36,6 +37,24 @@ public class Account {
     private LocalDate balanceDate;
 
     private boolean archived;
+
+    /** Recebimento regular previsto nesta conta (ex.: salário). Tudo nulo quando não há. */
+    @Column(name = "income_description")
+    private String incomeDescription;
+
+    @Column(name = "income_amount")
+    private BigDecimal incomeAmount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "income_frequency")
+    private Frequency incomeFrequency;
+
+    @Column(name = "income_first_date")
+    private LocalDate incomeFirstDate;
+
+    /** Liga as receitas previstas geradas por este recebimento. */
+    @Column(name = "income_series_id")
+    private UUID incomeSeriesId;
 
     protected Account() {
     }
@@ -99,5 +118,42 @@ public class Account {
 
     public void setArchived(boolean archived) {
         this.archived = archived;
+    }
+
+    public boolean hasRecurringIncome() {
+        return incomeSeriesId != null;
+    }
+
+    public void setRecurringIncome(String description, BigDecimal amount, Frequency frequency, LocalDate firstDate,
+            UUID seriesId) {
+        this.incomeDescription = description;
+        this.incomeAmount = amount;
+        this.incomeFrequency = frequency;
+        this.incomeFirstDate = firstDate;
+        this.incomeSeriesId = seriesId;
+    }
+
+    public void clearRecurringIncome() {
+        setRecurringIncome(null, null, null, null, null);
+    }
+
+    public String getIncomeDescription() {
+        return incomeDescription;
+    }
+
+    public BigDecimal getIncomeAmount() {
+        return incomeAmount;
+    }
+
+    public Frequency getIncomeFrequency() {
+        return incomeFrequency;
+    }
+
+    public LocalDate getIncomeFirstDate() {
+        return incomeFirstDate;
+    }
+
+    public UUID getIncomeSeriesId() {
+        return incomeSeriesId;
     }
 }

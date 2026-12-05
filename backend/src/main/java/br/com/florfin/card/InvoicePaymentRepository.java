@@ -12,4 +12,6 @@ public interface InvoicePaymentRepository extends JpaRepository<InvoicePayment, 
     List<InvoicePayment> findByUserId(UUID userId);
 
     Optional<InvoicePayment> findByUserIdAndCardIdAndInvoiceMonth(UUID userId, UUID cardId, LocalDate invoiceMonth);
+
+    boolean existsByUserIdAndAccountId(UUID userId, UUID accountId);
 }

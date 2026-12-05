@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import br.com.florfin.account.AccountController.AccountDto;
 import br.com.florfin.card.Card;
 import br.com.florfin.category.Category;
 import br.com.florfin.category.CategoryService;
@@ -32,19 +33,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 public class FinanceController {
 
-    public record InvoiceSummaryDto(UUID cardId, String cardName, String month, LocalDate dueDate, BigDecimal total,
-            Ledger.InvoiceStatus status) {
-
-        static InvoiceSummaryDto from(Ledger.Invoice invoice) {
-            return new InvoiceSummaryDto(invoice.card().getId(), invoice.card().getName(), invoice.month().toString(),
-                    invoice.dueDate(), invoice.total(), invoice.status());
-        }
-    }
-
     public record CategoryTotalDto(UUID categoryId, String name, BigDecimal total) {
     }
 
-    public record BalancePointDto(LocalDate date, BigDecimal balance, boolean projected) {
+    /** Próximo vencimento: uma despesa ({@code transaction}) ou uma fatura ({@code cardId} e {@code invoiceMonth}). */
+    public record NextDueDto(String description, BigDecimal amount, LocalDate dueDate, String status,
+            TransactionDto transaction, UUID cardId, String invoiceMonth) {
+    }
+
+    /** Cartão no painel: limites, a próxima fatura a pagar e as parcelas que ainda virão depois dela. */
+    public record DashboardCardDto(UUID cardId, String cardName, BigDecimal creditLimit, BigDecimal availableLimit,
+            String invoiceMonth, BigDecimal invoiceTotal, LocalDate invoiceDueDate, Ledger.InvoiceStatus invoiceStatus,
+            BigDecimal futureInstallments) {
     }
 
     public record DashboardDto(
@@ -55,12 +55,11 @@ public class FinanceController {
             BigDecimal projectedEndOfMonth,
             BigDecimal availableToSpend,
             Ledger.MonthSummary summary,
-            List<TransactionDto> upcomingIncome,
-            List<TransactionDto> upcomingExpenses,
+            NextDueDto nextDue,
             List<TransactionDto> overdue,
-            List<InvoiceSummaryDto> invoices,
-            List<CategoryTotalDto> expensesByCategory,
-            List<BalancePointDto> balanceSeries) {
+            List<AccountDto> accounts,
+            List<DashboardCardDto> cards,
+            List<CategoryTotalDto> expensesByCategory) {
     }
 
     public record CalendarItemDto(String type, String description, BigDecimal amount, String status,
@@ -81,7 +80,6 @@ public class FinanceController {
             List<CategoryTotalDto> expensesByCategory, List<CategoryTotalDto> incomeByCategory) {
     }
 
-    private static final int UPCOMING_DAYS = 7;
     private static final int MAX_REPORT_MONTHS = 36;
 
     private final LedgerLoader ledgerLoader;
@@ -101,37 +99,34 @@ public class FinanceController {
         Ledger ledger = ledgerLoader.load(userId);
         LocalDate today = ledger.today();
         LocalDate end = yearMonth.atEndOfMonth();
-        LocalDate upcomingLimit = today.plusDays(UPCOMING_DAYS);
 
-        List<TransactionDto> upcomingIncome = new ArrayList<>();
-        List<TransactionDto> upcomingExpenses = new ArrayList<>();
-        List<TransactionDto> overdue = new ArrayList<>();
-        ledger.transactions().stream()
-                .filter(tx -> !tx.isCardPurchase())
+        List<TransactionDto> overdue = ledger.transactions().stream()
+                .filter(tx -> tx.isOverdue(today))
                 .sorted(Comparator.comparing(Transaction::getDueDate))
                 .map(tx -> TransactionDto.from(tx, today))
-                .forEach(dto -> {
-                    boolean upcoming = !dto.date().isBefore(today) && !dto.date().isAfter(upcomingLimit);
-                    if (dto.status() == DisplayStatus.ATRASADA) {
-                        overdue.add(dto);
-                    } else if (upcoming && dto.status() == DisplayStatus.PREVISTA) {
-                        upcomingIncome.add(dto);
-                    } else if (upcoming && dto.status() == DisplayStatus.PENDENTE) {
-                        upcomingExpenses.add(dto);
-                    }
-                });
-
-        List<InvoiceSummaryDto> invoices = ledger.cards().stream()
-                .filter(card -> !card.isArchived())
-                .map(card -> nextInvoice(ledger, card))
-                .map(InvoiceSummaryDto::from)
                 .toList();
 
-        LocalDate seriesStart = yearMonth.atDay(1);
-        Map<LocalDate, BigDecimal> daily = ledger.dailyBalance(seriesStart, end);
-        List<BalancePointDto> series = daily.entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .map(entry -> new BalancePointDto(entry.getKey(), entry.getValue(), !entry.getKey().isBefore(today)))
+        NextDueDto nextDue = ledger.nextDue().map(due -> due.transaction() != null
+                ? new NextDueDto(due.description(), due.amount(), due.dueDate(),
+                        DisplayStatus.of(due.transaction(), today).name(), TransactionDto.from(due.transaction(), today),
+                        null, null)
+                : new NextDueDto(due.description(), due.amount(), due.dueDate(), due.invoice().status().name(), null,
+                        due.invoice().card().getId(), due.invoice().month().toString()))
+                .orElse(null);
+
+        List<AccountDto> accounts = ledger.accounts().stream()
+                .filter(account -> !account.isArchived())
+                .map(account -> AccountDto.from(account, ledger))
+                .toList();
+
+        List<DashboardCardDto> cards = ledger.cards().stream()
+                .filter(card -> !card.isArchived())
+                .map(card -> {
+                    Ledger.Invoice invoice = nextInvoice(ledger, card);
+                    return new DashboardCardDto(card.getId(), card.getName(), card.getCreditLimit(),
+                            ledger.availableLimit(card), invoice.month().toString(), invoice.total(),
+                            invoice.dueDate(), invoice.status(), ledger.futureInstallments(card, invoice.month()));
+                })
                 .toList();
 
         BigDecimal projectedEnd = end.isBefore(today) ? ledger.balanceAt(end) : ledger.projectionAt(end);
@@ -143,12 +138,11 @@ public class FinanceController {
                 projectedEnd,
                 ledger.availableToSpend(yearMonth).orElse(null),
                 ledger.summary(yearMonth),
-                upcomingIncome,
-                upcomingExpenses,
+                nextDue,
                 overdue,
-                invoices,
-                totalsByCategory(userId, ledger, yearMonth, yearMonth, Kind.DESPESA),
-                series);
+                accounts,
+                cards,
+                totalsByCategory(userId, ledger, yearMonth, yearMonth, Kind.DESPESA));
     }
 
     @GetMapping("/calendar")

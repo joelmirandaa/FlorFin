@@ -236,20 +236,85 @@ public final class Ledger {
     }
 
     /**
-     * Valor disponível para gastar no mês: o menor saldo projetado entre hoje (ou o início do mês, se
-     * for futuro) e o último dia do mês. Gastar mais que isso deixaria o saldo negativo em algum dia.
-     * Para meses passados, não se aplica.
+     * Valor disponível para gastar no mês: o saldo atual das contas menos tudo o que ainda precisa ser
+     * pago até o fim do mês (despesas pendentes, atrasadas e faturas em aberto). Receitas previstas
+     * não entram: só contam depois de recebidas. Para meses passados, não se aplica.
      */
     public Optional<BigDecimal> availableToSpend(YearMonth month) {
         LocalDate end = month.atEndOfMonth();
         if (end.isBefore(today)) {
             return Optional.empty();
         }
-        LocalDate start = month.atDay(1).isBefore(today) ? today : month.atDay(1);
-        return dailyBalance(today, end).entrySet().stream()
-                .filter(entry -> !entry.getKey().isBefore(start))
-                .map(Map.Entry::getValue)
-                .min(BigDecimal::compareTo);
+        return Optional.of(Money.of(currentBalance().subtract(committedUntil(end))));
+    }
+
+    /** Tudo o que ainda precisa ser pago até a data, incluindo atrasos. Cada compromisso entra uma vez. */
+    public BigDecimal committedUntil(LocalDate end) {
+        return Money.of(pendingEvents().stream()
+                .filter(event -> event.signedAmount().signum() < 0 && !event.date().isAfter(end))
+                .map(event -> event.signedAmount().negate())
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+    }
+
+    /** Despesa ou fatura a pagar mais próxima, pela data de vencimento. Atrasadas vêm primeiro. */
+    public record Due(LocalDate dueDate, BigDecimal amount, String description, Transaction transaction,
+            Invoice invoice) {
+    }
+
+    public Optional<Due> nextDue() {
+        List<Due> dues = new ArrayList<>();
+        for (Transaction tx : transactions) {
+            if (!tx.isCardPurchase() && tx.getKind() == Kind.DESPESA && tx.getStatus() == TransactionStatus.PENDENTE) {
+                dues.add(new Due(tx.getDueDate(), tx.getAmount(), tx.getDescription(), tx, null));
+            }
+        }
+        for (Card card : cards) {
+            for (Invoice invoice : invoices(card)) {
+                if (invoice.payment() == null && invoice.total().signum() > 0) {
+                    dues.add(new Due(invoice.dueDate(), invoice.total(), "Fatura " + card.getName(), null, invoice));
+                }
+            }
+        }
+        return dues.stream().min(Comparator.comparing(Due::dueDate));
+    }
+
+    // ---------------------------------------------------------------- contas
+
+    /** Receitas ainda previstas para a conta no mês. Não fazem parte do saldo até serem recebidas. */
+    public BigDecimal expectedIncome(Account account, YearMonth month) {
+        return Money.of(transactions.stream()
+                .filter(tx -> tx.getKind() == Kind.RECEITA && tx.getStatus() == TransactionStatus.PENDENTE)
+                .filter(tx -> account.getId().equals(tx.getAccountId()))
+                .filter(tx -> YearMonth.from(tx.getDueDate()).equals(month))
+                .map(Transaction::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+    }
+
+    /** Data da próxima receita prevista para a conta (atrasadas incluídas). */
+    public Optional<LocalDate> nextIncomeDate(Account account) {
+        return transactions.stream()
+                .filter(tx -> tx.getKind() == Kind.RECEITA && tx.getStatus() == TransactionStatus.PENDENTE)
+                .filter(tx -> account.getId().equals(tx.getAccountId()))
+                .map(Transaction::getDueDate)
+                .min(Comparator.naturalOrder());
+    }
+
+    /** Se algo já foi pago ou recebido pela conta: nesse caso ela não pode ser excluída, só arquivada. */
+    public boolean hasMovements(Account account) {
+        return transactions.stream().anyMatch(tx -> !tx.isCardPurchase()
+                        && tx.getStatus() == TransactionStatus.CONCLUIDA && account.getId().equals(tx.getAccountId()))
+                || payments.stream().anyMatch(payment -> account.getId().equals(payment.getAccountId()));
+    }
+
+    /** Parcelas no cartão em faturas ainda não pagas depois do mês informado. */
+    public BigDecimal futureInstallments(Card card, YearMonth after) {
+        return Money.of(invoices(card).stream()
+                .filter(invoice -> invoice.payment() == null && invoice.month().isAfter(after))
+                .flatMap(invoice -> transactions.stream()
+                        .filter(tx -> card.getId().equals(tx.getCardId()) && tx.getInstallmentPlanId() != null
+                                && invoice.month().equals(tx.getInvoiceYearMonth())))
+                .map(Transaction::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 
     // ---------------------------------------------------------------- resumo do mês
@@ -312,10 +377,7 @@ public final class Ledger {
         }
         // Comprometido: tudo o que ainda precisa ser pago até o fim do mês, incluindo atrasos de meses anteriores.
         LocalDate end = month.atEndOfMonth();
-        BigDecimal committed = pendingEvents().stream()
-                .filter(event -> event.signedAmount().signum() < 0 && !event.date().isAfter(end))
-                .map(event -> event.signedAmount().negate())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal committed = committedUntil(end);
         if (end.isBefore(today)) {
             committed = BigDecimal.ZERO;
         }

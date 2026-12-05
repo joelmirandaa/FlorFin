@@ -66,6 +66,15 @@ public class AuthService {
     }
 
     @Transactional
+    public User completeTutorial(UUID userId) {
+        User user = get(userId);
+        if (user.getTutorialCompletedAt() == null) {
+            user.setTutorialCompletedAt(Instant.now());
+        }
+        return user;
+    }
+
+    @Transactional
     public void changePassword(UUID userId, String currentPassword, String newPassword) {
         User user = get(userId);
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {

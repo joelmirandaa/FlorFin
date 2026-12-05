@@ -32,10 +32,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    public record MeDto(UUID id, String name, String email) {
+    public record MeDto(UUID id, String name, String email, boolean tutorialCompleted) {
 
         static MeDto from(User user) {
-            return new MeDto(user.getId(), user.getName(), user.getEmail());
+            return new MeDto(user.getId(), user.getName(), user.getEmail(), user.getTutorialCompletedAt() != null);
         }
     }
 
@@ -129,6 +129,12 @@ public class AuthController {
     @GetMapping("/me")
     MeDto me() {
         return MeDto.from(authService.get(currentUser.id()));
+    }
+
+    /** Marca o tutorial de primeiro acesso como concluído (ou pulado). */
+    @PostMapping("/me/tutorial")
+    MeDto completeTutorial() {
+        return MeDto.from(authService.completeTutorial(currentUser.id()));
     }
 
     @PatchMapping("/me")

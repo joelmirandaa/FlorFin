@@ -25,6 +25,10 @@ public class User {
     @Column(name = "created_at", insertable = false, updatable = false)
     private Instant createdAt;
 
+    /** Quando o tutorial de primeiro acesso foi concluído ou pulado. Nulo para quem ainda não viu. */
+    @Column(name = "tutorial_completed_at")
+    private Instant tutorialCompletedAt;
+
     protected User() {
     }
 
@@ -57,6 +61,14 @@ public class User {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public Instant getTutorialCompletedAt() {
+        return tutorialCompletedAt;
+    }
+
+    public void setTutorialCompletedAt(Instant tutorialCompletedAt) {
+        this.tutorialCompletedAt = tutorialCompletedAt;
     }
 
     public Instant getCreatedAt() {

@@ -39,7 +39,7 @@ public class TransactionController {
         ATRASADA,
         NO_CARTAO;
 
-        static DisplayStatus of(Transaction tx, LocalDate today) {
+        public static DisplayStatus of(Transaction tx, LocalDate today) {
             if (tx.isCardPurchase()) {
                 return NO_CARTAO;
             }
