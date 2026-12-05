@@ -9,7 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png', 'brand/*.svg'],
+      includeAssets: ['favicon.svg', 'tema.js', 'icons/apple-touch-icon.png', 'brand/*.svg'],
       manifest: {
         name: 'FlorFin',
         short_name: 'FlorFin',
