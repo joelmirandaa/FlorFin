@@ -55,8 +55,15 @@ function CardVisual({ card }: { card: Card }) {
         >
           <div className="gradiente-marca h-2 rounded-full" style={{ width: `${percent}%` }} />
         </div>
-        <p className="mt-1.5 text-xs text-creme/80">
-          Limite total <Money value={card.creditLimit} />
+        <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs text-creme/80">
+          <span>
+            Limite total <Money value={card.creditLimit} />
+          </span>
+          {card.futureInstallments > 0 && (
+            <span>
+              Parcelas futuras <Money value={card.futureInstallments} />
+            </span>
+          )}
         </p>
       </div>
     </div>

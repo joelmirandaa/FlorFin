@@ -1,4 +1,4 @@
-import type { AccountType, DisplayStatus, Frequency, InvoiceStatus } from './types'
+import type { AccountType, DisplayStatus, Frequency, InvoiceStatus, Transaction } from './types'
 
 export const accountTypeLabel: Record<AccountType, string> = {
   CORRENTE: 'Conta corrente',
@@ -10,6 +10,7 @@ export const accountTypeLabel: Record<AccountType, string> = {
 export const frequencyLabel: Record<Frequency, string> = {
   UNICA: 'Não repete',
   SEMANAL: 'Toda semana',
+  QUINZENAL: 'A cada 2 semanas',
   MENSAL: 'Todo mês',
   ANUAL: 'Todo ano',
 }
@@ -28,4 +29,30 @@ export const invoiceStatusLabel: Record<InvoiceStatus, string> = {
   FECHADA: 'Fechada',
   PAGA: 'Paga',
   ATRASADA: 'Atrasada',
+}
+
+/** "todo dia 5", "toda sexta-feira", "a cada 2 semanas": como o recebimento regular se repete. */
+export function incomeSchedule(frequency: Frequency, firstDate: string): string {
+  const [y, m, d] = firstDate.split('-').map(Number)
+  if (frequency === 'MENSAL') {
+    return `todo dia ${d}`
+  }
+  if (frequency === 'SEMANAL') {
+    const weekday = new Date(y, m - 1, d).toLocaleDateString('pt-BR', { weekday: 'long' })
+    return weekday === 'sábado' || weekday === 'domingo' ? `todo ${weekday}` : `toda ${weekday}`
+  }
+  if (frequency === 'QUINZENAL') {
+    return 'a cada 2 semanas'
+  }
+  return frequencyLabel[frequency].toLowerCase()
+}
+
+/** Ainda falta pagar ou receber. */
+export function isPending(tx: Transaction): boolean {
+  return tx.status === 'PENDENTE' || tx.status === 'PREVISTA' || tx.status === 'ATRASADA'
+}
+
+/** Já pago ou recebido: mexeu no saldo de uma conta. */
+export function isDone(tx: Transaction): boolean {
+  return tx.status === 'PAGA' || tx.status === 'RECEBIDA'
 }

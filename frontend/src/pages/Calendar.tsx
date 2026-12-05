@@ -1,14 +1,15 @@
-import { ArrowDownLeft, ArrowUpRight, CreditCard, ShoppingBag } from 'lucide-react'
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, CreditCard, ShoppingBag } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { MonthPicker } from '../components/MonthPicker'
-import { Badge, ErrorState, Money, PageHeader, Panel, Skeleton, cx } from '../components/ui'
+import { InvoiceBadge, StatusBadge } from '../components/StatusBadge'
+import { ErrorState, Money, PageHeader, Panel, Skeleton, cx } from '../components/ui'
 import { SettleDialog } from '../features/TransactionList'
 import { currentMonth, parseDate, today, weekdayDate } from '../lib/format'
-import { statusLabel } from '../lib/labels'
+import { isPending } from '../lib/labels'
 import { useCalendar, useTransactions } from '../lib/queries'
-import type { CalendarItem, DisplayStatus, Transaction } from '../lib/types'
+import type { CalendarDay, CalendarItem, DisplayStatus, InvoiceStatus, Transaction } from '../lib/types'
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
@@ -31,6 +32,21 @@ const typeLabel: Record<CalendarItem['type'], string> = {
   DESPESA: 'Despesa',
   FATURA: 'Fatura',
   COMPRA_CARTAO: 'Compra no cartão',
+}
+
+const DONE = ['PAGA', 'RECEBIDA']
+const OVERDUE = 'ATRASADA'
+
+/** Situação do dia: algo atrasado, tudo resolvido ou nada a dizer (compras no cartão não contam). */
+function dayState(day: CalendarDay): 'atrasado' | 'resolvido' | null {
+  const items = day.items.filter((item) => item.type !== 'COMPRA_CARTAO')
+  if (items.some((item) => item.status === OVERDUE)) {
+    return 'atrasado'
+  }
+  if (items.length > 0 && items.every((item) => DONE.includes(item.status))) {
+    return 'resolvido'
+  }
+  return null
 }
 
 export default function CalendarPage() {
@@ -72,6 +88,14 @@ export default function CalendarPage() {
             {typeLabel[type]}
           </span>
         ))}
+        <span className="flex items-center gap-1.5">
+          <CheckCircle2 className="size-3.5 text-success" aria-hidden="true" />
+          Tudo pago ou recebido
+        </span>
+        <span className="flex items-center gap-1.5">
+          <AlertTriangle className="size-3.5 text-danger" aria-hidden="true" />
+          Tem atraso
+        </span>
       </div>
 
       {calendar.isError && <ErrorState error={calendar.error} onRetry={() => calendar.refetch()} />}
@@ -98,17 +122,21 @@ export default function CalendarPage() {
                   const isToday = day.date === today()
                   const isSelected = day.date === selectedInMonth
                   const types = [...new Set(day.items.map((item) => item.type))]
+                  const state = dayState(day)
+                  const stateLabel =
+                    state === 'atrasado' ? ', com atraso' : state === 'resolvido' ? ', tudo pago ou recebido' : ''
                   return (
                     <button
                       key={day.date}
                       type="button"
                       role="gridcell"
                       aria-selected={isSelected}
-                      aria-label={`${weekdayDate(day.date)}, ${day.items.length} ${day.items.length === 1 ? 'lançamento' : 'lançamentos'}`}
+                      aria-label={`${weekdayDate(day.date)}, ${day.items.length} ${day.items.length === 1 ? 'lançamento' : 'lançamentos'}${stateLabel}`}
                       onClick={() => setSelected(day.date)}
                       className={cx(
                         'flex min-h-14 flex-col items-center gap-1 rounded-botao p-1 transition md:min-h-20 md:items-start md:p-2',
                         isSelected ? 'bg-selected ring-2 ring-brand' : 'hover:bg-hover',
+                        state === 'atrasado' && !isSelected && 'bg-danger-bg',
                       )}
                     >
                       <span
@@ -123,6 +151,8 @@ export default function CalendarPage() {
                         {types.map((type) => (
                           <Marker key={type} type={type} />
                         ))}
+                        {state === 'atrasado' && <AlertTriangle className="size-3.5 text-danger" aria-hidden="true" />}
+                        {state === 'resolvido' && <CheckCircle2 className="size-3.5 text-success" aria-hidden="true" />}
                       </span>
                     </button>
                   )
@@ -146,7 +176,7 @@ export default function CalendarPage() {
             <ul className="mt-4 divide-y divide-line">
               {selectedDay.items.map((item, index) => {
                 const tx = dayTransactions.data?.find((t) => t.id === item.transactionId)
-                const pending = tx && (tx.status === 'PENDENTE' || tx.status === 'PREVISTA' || tx.status === 'ATRASADA')
+                const pending = tx && isPending(tx)
                 return (
                   <li key={item.transactionId ?? `${item.cardId}-${index}`} className="flex items-center gap-3 py-3">
                     <Marker type={item.type} />
@@ -158,9 +188,13 @@ export default function CalendarPage() {
                       ) : (
                         <p className="truncate font-medium">{item.description}</p>
                       )}
-                      <p className="text-xs text-ink-2">
+                      <p className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
                         {typeLabel[item.type]}
-                        {item.type !== 'COMPRA_CARTAO' && item.status in statusLabel && ` · ${statusLabel[item.status as DisplayStatus]}`}
+                        {item.type === 'FATURA' ? (
+                          <InvoiceBadge status={item.status as InvoiceStatus} />
+                        ) : (
+                          item.type !== 'COMPRA_CARTAO' && <StatusBadge status={item.status as DisplayStatus} />
+                        )}
                       </p>
                     </div>
                     <Money
@@ -177,7 +211,6 @@ export default function CalendarPage() {
                         {tx.kind === 'RECEITA' ? 'Recebi' : 'Paguei'}
                       </button>
                     )}
-                    {item.type === 'FATURA' && item.status === 'PAGA' && <Badge tone="success">Paga</Badge>}
                   </li>
                 )
               })}

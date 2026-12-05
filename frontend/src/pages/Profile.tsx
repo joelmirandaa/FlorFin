@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ConfirmDialog, Modal } from '../components/Modal'
 import { useToast } from '../components/Toast'
 import { Button, Field, IconButton, Input, PageHeader, Panel, Select, Tabs } from '../components/ui'
+import { useOpenTutorial } from '../features/Onboarding'
 import { api, ApiError } from '../lib/api'
 import { usePrefs, type Theme } from '../lib/prefs'
 import { keys, useCategories, useMe } from '../lib/queries'
@@ -64,6 +65,7 @@ function PersonalData() {
 
 function Preferences() {
   const { theme, setTheme, hideValuesDefault, setHideValuesDefault } = usePrefs()
+  const openTutorial = useOpenTutorial()
   return (
     <Panel>
       <h2 className="mb-4 text-lg font-semibold">Preferências</h2>
@@ -86,6 +88,11 @@ function Preferences() {
           />
           Ocultar valores ao abrir o app
         </label>
+        <div>
+          <Button variant="secondary" onClick={openTutorial}>
+            Ver o tutorial de novo
+          </Button>
+        </div>
       </div>
     </Panel>
   )

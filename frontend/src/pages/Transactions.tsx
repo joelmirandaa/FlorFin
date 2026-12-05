@@ -7,23 +7,33 @@ import { Button, EmptyState, ErrorState, Input, Money, PageHeader, Select, Skele
 import { useTransactionForm } from '../features/TransactionForm'
 import { TransactionList } from '../features/TransactionList'
 import { currentMonth, monthRange } from '../lib/format'
-import { statusLabel } from '../lib/labels'
-import { useAccounts, useCards, useCategories, useTransactions } from '../lib/queries'
-import type { DisplayStatus, Kind } from '../lib/types'
+import { useAccounts, useTransactions } from '../lib/queries'
+import type { DisplayStatus } from '../lib/types'
 
-type KindTab = 'TODOS' | Kind
+type KindTab = 'TODOS' | 'DESPESA'
+
+/** Ordem das situações no filtro. Para ver só receitas, use "Previstas" ou "Recebidas". */
+const STATUS_OPTIONS: DisplayStatus[] = ['PENDENTE', 'ATRASADA', 'PAGA', 'NO_CARTAO', 'PREVISTA', 'RECEBIDA']
+const statusFilterLabel: Record<DisplayStatus, string> = {
+  PENDENTE: 'Pendentes',
+  ATRASADA: 'Atrasadas',
+  PAGA: 'Pagas',
+  NO_CARTAO: 'No cartão',
+  PREVISTA: 'Receitas previstas',
+  RECEBIDA: 'Receitas recebidas',
+}
 
 export default function TransactionsPage() {
   const [params, setParams] = useSearchParams()
   const openForm = useTransactionForm()
-  const categories = useCategories()
   const accounts = useAccounts()
-  const cards = useCards()
 
   const month = params.get('mes') ?? currentMonth()
-  const kind = (params.get('tipo') as KindTab | null) ?? 'TODOS'
-  const status = params.get('situacao') ?? ''
-  const category = params.get('categoria') ?? ''
+  const kind: KindTab = params.get('tipo') === 'DESPESA' ? 'DESPESA' : 'TODOS'
+  const rawStatus = params.get('situacao') ?? ''
+  // Receitas e despesas não combinam: na aba Despesas, uma situação de receita é ignorada.
+  const status =
+    kind === 'DESPESA' && (rawStatus === 'PREVISTA' || rawStatus === 'RECEBIDA') ? '' : rawStatus
   const where = params.get('onde') ?? ''
   const [search, setSearch] = useState(params.get('busca') ?? '')
   const [debounced, setDebounced] = useState(search)
@@ -48,24 +58,22 @@ export default function TransactionsPage() {
     const q = new URLSearchParams({ from: range.from, to: range.to })
     if (kind !== 'TODOS') q.set('kind', kind)
     if (status) q.set('status', status)
-    if (category) q.set('categoryId', category)
     if (where.startsWith('account:')) q.set('accountId', where.slice(8))
-    if (where.startsWith('card:')) q.set('cardId', where.slice(5))
     if (debounced.trim()) q.set('q', debounced.trim())
     return q
-  }, [month, kind, status, category, where, debounced])
+  }, [month, kind, status, where, debounced])
 
   const transactions = useTransactions(query)
   const items = transactions.data ?? []
   const income = items.filter((t) => t.kind === 'RECEITA').reduce((sum, t) => sum + t.amount, 0)
   const expenses = items.filter((t) => t.kind === 'DESPESA').reduce((sum, t) => sum + t.amount, 0)
-  const hasFilters = Boolean(status || category || where || debounced)
+  const hasFilters = Boolean(status || where || debounced)
 
   return (
     <div>
       <PageHeader
         title="Lançamentos"
-        description="Suas receitas e despesas do mês."
+        description="Despesas e receitas do mês. Marque o que foi pago para manter os saldos em dia."
         actions={
           <>
             <Button variant="secondary" icon={<Plus className="size-5" />} onClick={() => openForm({ kind: 'RECEITA' })}>
@@ -101,40 +109,27 @@ export default function TransactionsPage() {
         onChange={(value) => update('tipo', value === 'TODOS' ? '' : value)}
         options={[
           { value: 'TODOS', label: 'Todos' },
-          { value: 'RECEITA', label: 'Receitas' },
           { value: 'DESPESA', label: 'Despesas' },
         ]}
       />
 
-      <div className="my-4 grid gap-3 sm:grid-cols-3">
+      <div className="my-4 grid gap-3 sm:grid-cols-2">
         <Select aria-label="Situação" value={status} onChange={(e) => update('situacao', e.target.value)}>
           <option value="">Todas as situações</option>
-          {(Object.keys(statusLabel) as DisplayStatus[]).map((value) => (
-            <option key={value} value={value}>
-              {statusLabel[value]}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label="Categoria" value={category} onChange={(e) => update('categoria', e.target.value)}>
-          <option value="">Todas as categorias</option>
-          {(categories.data ?? [])
-            .filter((c) => kind === 'TODOS' || c.kind === kind)
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
+          {STATUS_OPTIONS.filter((value) => kind === 'TODOS' || (value !== 'PREVISTA' && value !== 'RECEBIDA')).map(
+            (value) => (
+              <option key={value} value={value}>
+                {statusFilterLabel[value]}
               </option>
-            ))}
+            ),
+          )}
         </Select>
-        <Select aria-label="Conta ou cartão" value={where} onChange={(e) => update('onde', e.target.value)}>
-          <option value="">Todas as contas e cartões</option>
+        <Select aria-label="Conta bancária" value={where} onChange={(e) => update('onde', e.target.value)}>
+          <option value="">Todas as contas</option>
           {(accounts.data ?? []).map((a) => (
             <option key={a.id} value={`account:${a.id}`}>
               {a.name}
-            </option>
-          ))}
-          {(cards.data ?? []).map((c) => (
-            <option key={c.id} value={`card:${c.id}`}>
-              {c.name}
+              {a.archived ? ' (arquivada)' : ''}
             </option>
           ))}
         </Select>

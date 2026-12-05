@@ -12,9 +12,9 @@ import {
 } from 'chart.js'
 import { Bar, Line } from 'react-chartjs-2'
 
-import { money, shortDate, shortMonthLabel } from '../lib/format'
+import { money, shortMonthLabel } from '../lib/format'
 import { usePrefs } from '../lib/prefs'
-import type { BalancePoint, MonthReport } from '../lib/types'
+import type { MonthReport } from '../lib/types'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Filler, Tooltip, Legend)
 
@@ -83,47 +83,6 @@ function baseOptions(colors: ReturnType<typeof useChartColors>, hideValues: bool
       },
     },
   }
-}
-
-/** Saldo dia a dia: linha cheia até hoje, tracejada na projeção. */
-export function BalanceChart({ points }: { points: BalancePoint[] }) {
-  const colors = useChartColors()
-  const { hideValues } = usePrefs()
-  const firstProjected = points.findIndex((p) => p.projected)
-  const options = baseOptions(colors, hideValues) as ChartOptions<'line'>
-
-  return (
-    <div className="h-56 md:h-64">
-      <Line
-        key={colors.key}
-        options={options}
-        aria-label="Gráfico da evolução do saldo no mês"
-        role="img"
-        data={{
-          labels: points.map((p) => shortDate(p.date)),
-          datasets: [
-            {
-              label: 'Saldo',
-              data: points.map((p) => p.balance),
-              borderColor: colors.line,
-              backgroundColor: colors.fill,
-              fill: true,
-              borderWidth: 2,
-              tension: 0.25,
-              pointRadius: 0,
-              pointHoverRadius: 5,
-              pointHoverBorderWidth: 2,
-              pointHoverBorderColor: colors.surface,
-              pointHoverBackgroundColor: colors.line,
-              segment: {
-                borderDash: (ctx) => (firstProjected >= 0 && ctx.p0DataIndex >= firstProjected ? [6, 4] : undefined),
-              },
-            },
-          ],
-        }}
-      />
-    </div>
-  )
 }
 
 /** Entradas e saídas por mês. */

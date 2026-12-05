@@ -1,13 +1,15 @@
+import { ArrowDownLeft, ArrowUpRight, Trash2 } from 'lucide-react'
 import { createContext, useContext, useState, type FormEvent, type ReactNode } from 'react'
 
 import { Modal } from '../components/Modal'
 import { useToast } from '../components/Toast'
-import { Button, Field, Input, MoneyInput, Select, Tabs } from '../components/ui'
+import { Button, Field, Input, MoneyInput, Select } from '../components/ui'
 import { api, ApiError } from '../lib/api'
-import { moneyInput, parseMoneyInput, today } from '../lib/format'
-import { frequencyLabel } from '../lib/labels'
+import { moneyInput, parseMoneyInput, shortDate, today } from '../lib/format'
+import { isDone } from '../lib/labels'
 import { useAccounts, useCards, useCategories, useFinanceMutation } from '../lib/queries'
 import type { Frequency, Kind, Transaction } from '../lib/types'
+import { DeleteDialog } from './TransactionList'
 
 type Scope = 'ONE' | 'FOLLOWING'
 
@@ -20,42 +22,99 @@ interface OpenOptions {
 
 const FormContext = createContext<(options?: OpenOptions) => void>(() => {})
 
-/** Abre o formulário de lançamento de qualquer tela: useTransactionForm()({ kind: 'DESPESA' }). */
+/**
+ * Abre o formulário de lançamento de qualquer tela: useTransactionForm()({ kind: 'DESPESA' }).
+ * Sem tipo e sem lançamento para editar, pergunta antes se é despesa ou receita (botão "+").
+ */
 export function useTransactionForm() {
   return useContext(FormContext)
 }
 
+type State =
+  | { view: 'closed'; key: number }
+  | { view: 'chooser'; key: number; options: OpenOptions }
+  | { view: 'form'; key: number; options: OpenOptions & { kind: Kind } }
+
 export function TransactionFormProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ open: boolean; options: OpenOptions; key: number }>({
-    open: false,
-    options: {},
-    key: 0,
-  })
+  const [state, setState] = useState<State>({ view: 'closed', key: 0 })
+
+  function open(options: OpenOptions = {}) {
+    const kind = options.editing?.kind ?? options.kind
+    setState((s) =>
+      kind ? { view: 'form', key: s.key + 1, options: { ...options, kind } } : { view: 'chooser', key: s.key + 1, options },
+    )
+  }
+
+  const close = () => setState((s) => ({ view: 'closed', key: s.key }))
+
   return (
-    <FormContext.Provider value={(options = {}) => setState((s) => ({ open: true, options, key: s.key + 1 }))}>
+    <FormContext.Provider value={open}>
       {children}
-      {state.open && (
-        <TransactionForm
-          key={state.key}
-          options={state.options}
-          onClose={() => setState((s) => ({ ...s, open: false }))}
-        />
+      {state.view === 'chooser' && (
+        <NewEntryChooser onClose={close} onChoose={(kind) => open({ ...state.options, kind })} />
       )}
+      {state.view === 'form' && <TransactionForm key={state.key} options={state.options} onClose={close} />}
     </FormContext.Provider>
   )
 }
 
-function TransactionForm({ options, onClose }: { options: OpenOptions; onClose: () => void }) {
+/** Escolha rápida do botão "+": adicionar despesa ou receita. */
+function NewEntryChooser({ onClose, onChoose }: { onClose: () => void; onChoose: (kind: Kind) => void }) {
+  const option = (kind: Kind, title: string, description: string, icon: ReactNode) => (
+    <button
+      type="button"
+      onClick={() => onChoose(kind)}
+      className="flex w-full items-center gap-4 rounded-cartao border border-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-brand hover:shadow-card"
+    >
+      <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-selected">{icon}</span>
+      <span className="min-w-0">
+        <span className="block text-lg font-semibold">{title}</span>
+        <span className="block text-sm text-ink-2">{description}</span>
+      </span>
+    </button>
+  )
+  return (
+    <Modal open title="O que você quer adicionar?" onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        {option(
+          'DESPESA',
+          'Adicionar despesa',
+          'Contas do mês, compras, assinaturas e parcelas.',
+          <ArrowUpRight className="size-6 text-danger" aria-hidden="true" />,
+        )}
+        {option(
+          'RECEITA',
+          'Adicionar receita',
+          'Salário e qualquer dinheiro que entrar.',
+          <ArrowDownLeft className="size-6 text-success" aria-hidden="true" />,
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+const expenseFrequencies: Frequency[] = ['UNICA', 'SEMANAL', 'MENSAL', 'ANUAL']
+const incomeFrequencies: Frequency[] = ['UNICA', 'SEMANAL', 'QUINZENAL', 'MENSAL', 'ANUAL']
+const repeatLabel: Record<Frequency, string> = {
+  UNICA: 'Não se repete',
+  SEMANAL: 'Semanal',
+  QUINZENAL: 'Quinzenal (a cada 2 semanas)',
+  MENSAL: 'Mensal',
+  ANUAL: 'Anual',
+}
+
+function TransactionForm({ options, onClose }: { options: OpenOptions & { kind: Kind }; onClose: () => void }) {
   const editing = options.editing
+  const kind = options.kind
+  const income = kind === 'RECEITA'
   const toast = useToast()
   const categories = useCategories()
   const accounts = useAccounts()
   const cards = useCards()
 
-  const activeAccounts = (accounts.data ?? []).filter((a) => !a.archived)
-  const activeCards = (cards.data ?? []).filter((c) => !c.archived)
+  const activeAccounts = (accounts.data ?? []).filter((a) => !a.archived || a.id === editing?.accountId)
+  const activeCards = (cards.data ?? []).filter((c) => !c.archived || c.id === editing?.cardId)
 
-  const [kind, setKind] = useState<Kind>(editing?.kind ?? options.kind ?? 'DESPESA')
   const [description, setDescription] = useState(editing?.description ?? '')
   const [amount, setAmount] = useState(moneyInput(editing?.amount))
   const [date, setDate] = useState(editing?.date ?? today())
@@ -72,10 +131,13 @@ function TransactionForm({ options, onClose }: { options: OpenOptions; onClose: 
   const [scope, setScope] = useState<Scope>('ONE')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const isCard = paymentMethod.startsWith('card:')
   const isInstallment = Boolean(editing?.installmentPlanId)
+  const editingDone = editing ? isDone(editing) : false
   const kindCategories = (categories.data ?? []).filter((c) => c.kind === kind)
+  const settledAccount = editingDone ? accounts.data?.find((a) => a.id === editing?.accountId)?.name : undefined
 
   const mutation = useFinanceMutation<Record<string, unknown>, unknown>((body) =>
     editing
@@ -88,7 +150,7 @@ function TransactionForm({ options, onClose }: { options: OpenOptions; onClose: 
     const value = parseMoneyInput(amount)
     const nextErrors: Record<string, string> = {}
     if (!description.trim()) {
-      nextErrors.description = 'Informe a descrição.'
+      nextErrors.description = income ? 'Informe o nome da receita.' : 'Informe o nome da despesa.'
     }
     if (value === null || value <= 0) {
       nextErrors.amount = 'Informe um valor maior que zero.'
@@ -96,8 +158,13 @@ function TransactionForm({ options, onClose }: { options: OpenOptions; onClose: 
     if (!date) {
       nextErrors.date = 'Informe a data.'
     }
-    if (settled && !paymentMethod.startsWith('account:')) {
-      nextErrors.paymentMethod = 'Escolha a conta em que o valor entrou ou saiu.'
+    if ((settled || editingDone) && !paymentMethod.startsWith('account:')) {
+      nextErrors.paymentMethod = income
+        ? 'Escolha a conta em que o valor entrou.'
+        : 'Escolha a conta de onde o valor saiu.'
+    }
+    if (settled && date > today()) {
+      nextErrors.date = 'Para marcar como já pago ou recebido, a data não pode ser no futuro.'
     }
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {
@@ -122,10 +189,16 @@ function TransactionForm({ options, onClose }: { options: OpenOptions; onClose: 
         onSuccess: () => {
           toast(
             editing
-              ? 'Lançamento atualizado. Seu saldo projetado já foi recalculado.'
-              : kind === 'RECEITA'
-                ? 'Receita salva. Seu saldo projetado já foi atualizado.'
-                : 'Despesa salva. Seu saldo projetado já foi atualizado.',
+              ? 'Lançamento atualizado. Saldos e indicadores já foram recalculados.'
+              : settled
+                ? income
+                  ? 'Receita salva. O saldo da conta foi atualizado.'
+                  : 'Despesa salva e paga. O saldo da conta foi atualizado.'
+                : income
+                  ? 'Receita prevista salva. Ela entra no saldo quando você confirmar o recebimento.'
+                  : frequency !== 'UNICA'
+                    ? 'Despesa salva. Os próximos compromissos já aparecem nos meses seguintes.'
+                    : 'Despesa salva. Ela já compromete o seu disponível para gastar.',
           )
           onClose()
         },
@@ -139,227 +212,234 @@ function TransactionForm({ options, onClose }: { options: OpenOptions; onClose: 
     )
   }
 
-  const title = editing
-    ? 'Editar lançamento'
-    : kind === 'RECEITA'
-      ? 'Nova receita'
-      : 'Nova despesa'
+  const title = editing ? (income ? 'Editar receita' : 'Editar despesa') : income ? 'Nova receita' : 'Nova despesa'
 
   return (
-    <Modal
-      open
-      title={title}
-      onClose={onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button type="submit" form="form-lancamento" loading={mutation.isPending} loadingText="Salvando…">
-            Salvar
-          </Button>
-        </>
-      }
-    >
-      <form id="form-lancamento" onSubmit={submit} noValidate className="flex flex-col gap-5">
-        {!editing && (
-          <Tabs
-            label="Tipo de lançamento"
-            value={kind}
-            onChange={(value) => {
-              setKind(value)
-              setCategoryId('')
-              if (value === 'RECEITA' && isCard) {
-                setPaymentMethod('')
-              }
-            }}
-            options={[
-              { value: 'DESPESA', label: 'Despesa' },
-              { value: 'RECEITA', label: 'Receita' },
-            ]}
-          />
-        )}
-
-        {formError && (
-          <p role="alert" className="rounded-botao bg-danger-bg px-4 py-3 text-sm font-medium text-danger">
-            {formError}
-          </p>
-        )}
-
-        <Field label="Descrição" error={errors.description}>
-          {(id, describedBy) => (
-            <Input
-              id={id}
-              aria-describedby={describedBy}
-              aria-invalid={Boolean(errors.description)}
-              value={description}
-              maxLength={120}
-              placeholder={kind === 'RECEITA' ? 'Ex.: Salário' : 'Ex.: Conta de energia'}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          )}
-        </Field>
-
-        <div className="grid gap-5 md:grid-cols-2">
-          <Field label="Valor" error={errors.amount}>
-            {(id, describedBy) => (
-              <MoneyInput
-                id={id}
-                aria-describedby={describedBy}
-                aria-invalid={Boolean(errors.amount)}
-                value={amount}
-                placeholder="0,00"
-                onChange={(e) => setAmount(e.target.value)}
-                onBlur={() => {
-                  const parsed = parseMoneyInput(amount)
-                  if (parsed !== null) {
-                    setAmount(moneyInput(parsed))
-                  }
-                }}
-              />
+    <>
+      <Modal
+        open={!deleting}
+        title={title}
+        onClose={onClose}
+        footer={
+          <>
+            {editing && (
+              <Button
+                variant="tertiary"
+                className="!text-danger md:mr-auto"
+                icon={<Trash2 className="size-4" />}
+                onClick={() => setDeleting(true)}
+              >
+                {isInstallment ? 'Excluir parcelamento' : 'Excluir'}
+              </Button>
             )}
-          </Field>
-          <Field
-            label={isCard ? 'Data da compra' : kind === 'RECEITA' ? 'Data prevista' : 'Vencimento'}
-            error={errors.date}
-          >
+            <Button variant="secondary" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="form-lancamento" loading={mutation.isPending} loadingText="Salvando…">
+              Salvar
+            </Button>
+          </>
+        }
+      >
+        <form id="form-lancamento" onSubmit={submit} noValidate className="flex flex-col gap-5">
+          {formError && (
+            <p role="alert" className="rounded-botao bg-danger-bg px-4 py-3 text-sm font-medium text-danger">
+              {formError}
+            </p>
+          )}
+
+          {editingDone && editing && (
+            <p className="rounded-botao bg-section px-4 py-3 text-sm text-ink-2">
+              {income ? 'Recebida' : 'Paga'}
+              {editing.settledDate ? ` em ${shortDate(editing.settledDate)}` : ''}
+              {settledAccount ? `, ${income ? 'na conta' : 'com a conta'} ${settledAccount}` : ''}. Mudar o valor ou a
+              conta ajusta o saldo automaticamente.
+            </p>
+          )}
+
+          <Field label={income ? 'Nome da receita' : 'Nome da despesa'} error={errors.description}>
             {(id, describedBy) => (
               <Input
                 id={id}
-                type="date"
                 aria-describedby={describedBy}
-                aria-invalid={Boolean(errors.date)}
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
+                aria-invalid={Boolean(errors.description)}
+                value={description}
+                maxLength={120}
+                placeholder={income ? 'Ex.: Salário' : 'Ex.: Internet'}
+                onChange={(e) => setDescription(e.target.value)}
               />
             )}
           </Field>
-        </div>
 
-        <Field label="Categoria" optional error={errors.categoryId}>
-          {(id, describedBy) => (
-            <Select
-              id={id}
-              aria-describedby={describedBy}
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-            >
-              <option value="">Sem categoria</option>
-              {kindCategories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-
-        <Field
-          label={kind === 'RECEITA' ? 'Conta de destino' : 'Forma de pagamento'}
-          optional={!settled}
-          error={errors.paymentMethod ?? errors.accountId ?? errors.cardId}
-          help={
-            isCard
-              ? 'Compras no cartão entram na fatura e só saem da conta quando a fatura for paga.'
-              : activeAccounts.length === 0
-                ? 'Cadastre uma conta em Contas para registrar onde o dinheiro entra e sai.'
-                : undefined
-          }
-        >
-          {(id, describedBy) => (
-            <Select
-              id={id}
-              aria-describedby={describedBy}
-              aria-invalid={Boolean(errors.paymentMethod)}
-              value={paymentMethod}
-              disabled={isInstallment}
-              onChange={(e) => {
-                setPaymentMethod(e.target.value)
-                if (e.target.value.startsWith('card:')) {
-                  setSettled(false)
-                }
-              }}
-            >
-              <option value="">Definir depois</option>
-              {activeAccounts.length > 0 && (
-                <optgroup label="Contas">
-                  {activeAccounts.map((account) => (
-                    <option key={account.id} value={`account:${account.id}`}>
-                      {account.name}
-                    </option>
-                  ))}
-                </optgroup>
+          <div className="grid gap-5 md:grid-cols-2">
+            <Field label="Valor" error={errors.amount}>
+              {(id, describedBy) => (
+                <MoneyInput
+                  id={id}
+                  aria-describedby={describedBy}
+                  aria-invalid={Boolean(errors.amount)}
+                  value={amount}
+                  placeholder="0,00"
+                  onChange={(e) => setAmount(e.target.value)}
+                  onBlur={() => {
+                    const parsed = parseMoneyInput(amount)
+                    if (parsed !== null) {
+                      setAmount(moneyInput(parsed))
+                    }
+                  }}
+                />
               )}
-              {kind === 'DESPESA' && activeCards.length > 0 && (
-                <optgroup label="Cartões de crédito">
-                  {activeCards.map((card) => (
-                    <option key={card.id} value={`card:${card.id}`}>
-                      {card.name}
-                    </option>
-                  ))}
-                </optgroup>
+            </Field>
+            <Field
+              label={isCard ? 'Data da compra' : income ? (settled ? 'Data do recebimento' : 'Data prevista') : 'Vencimento'}
+              error={errors.date}
+            >
+              {(id, describedBy) => (
+                <Input
+                  id={id}
+                  type="date"
+                  aria-describedby={describedBy}
+                  aria-invalid={Boolean(errors.date)}
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
               )}
-            </Select>
-          )}
-        </Field>
+            </Field>
+          </div>
 
-        {!editing && (
-          <Field label="Repetição" help={frequency !== 'UNICA' ? 'Criamos as ocorrências dos próximos 12 meses.' : undefined}>
+          <Field label="Categoria" optional error={errors.categoryId}>
             {(id, describedBy) => (
-              <Select
-                id={id}
-                aria-describedby={describedBy}
-                value={frequency}
-                onChange={(e) => setFrequency(e.target.value as Frequency)}
-              >
-                {(Object.keys(frequencyLabel) as Frequency[]).map((value) => (
-                  <option key={value} value={value}>
-                    {frequencyLabel[value]}
+              <Select id={id} aria-describedby={describedBy} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <option value="">Sem categoria</option>
+                {kindCategories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
                   </option>
                 ))}
               </Select>
             )}
           </Field>
-        )}
 
-        {!editing && !isCard && (
-          <label className="flex min-h-11 cursor-pointer items-center gap-3">
-            <input
-              type="checkbox"
-              className="size-5 accent-[var(--c-brand)]"
-              checked={settled}
-              onChange={(e) => setSettled(e.target.checked)}
-            />
-            <span>{kind === 'RECEITA' ? 'Já recebi este valor' : 'Já paguei esta despesa'}</span>
-          </label>
-        )}
+          <Field
+            label={income ? 'Conta de destino' : 'Forma de pagamento'}
+            optional={!settled && !editingDone}
+            error={errors.paymentMethod ?? errors.accountId ?? errors.cardId}
+            help={
+              isCard
+                ? 'Compras no cartão entram na fatura e só saem da conta quando a fatura for paga.'
+                : activeAccounts.length === 0
+                  ? 'Cadastre uma conta em Contas para registrar onde o dinheiro entra e sai.'
+                  : !income && paymentMethod.startsWith('account:') && !settled && !editingDone
+                    ? 'Sugestão de conta para o pagamento. Ao marcar como paga, você confirma de qual conta saiu.'
+                    : undefined
+            }
+          >
+            {(id, describedBy) => (
+              <Select
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={Boolean(errors.paymentMethod)}
+                value={paymentMethod}
+                disabled={isInstallment}
+                onChange={(e) => {
+                  setPaymentMethod(e.target.value)
+                  if (e.target.value.startsWith('card:')) {
+                    setSettled(false)
+                  }
+                }}
+              >
+                {!editingDone && <option value="">Definir depois</option>}
+                {activeAccounts.length > 0 && (
+                  <optgroup label="Contas">
+                    {activeAccounts.map((account) => (
+                      <option key={account.id} value={`account:${account.id}`}>
+                        {account.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {!income && !editingDone && activeCards.length > 0 && (
+                  <optgroup label="Cartões de crédito">
+                    {activeCards.map((card) => (
+                      <option key={card.id} value={`card:${card.id}`}>
+                        {card.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </Select>
+            )}
+          </Field>
 
-        {editing?.seriesId && (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium">Aplicar alterações em</legend>
+          {!editing && (
+            <Field
+              label="Repetição"
+              help={
+                frequency !== 'UNICA'
+                  ? 'Criamos os lançamentos dos próximos 12 meses. Cada um pode ser editado ou excluído depois.'
+                  : undefined
+              }
+            >
+              {(id, describedBy) => (
+                <Select
+                  id={id}
+                  aria-describedby={describedBy}
+                  value={frequency}
+                  onChange={(e) => setFrequency(e.target.value as Frequency)}
+                >
+                  {(income ? incomeFrequencies : expenseFrequencies).map((value) => (
+                    <option key={value} value={value}>
+                      {repeatLabel[value]}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          )}
+
+          {!editing && !isCard && (
             <label className="flex min-h-11 cursor-pointer items-center gap-3">
               <input
-                type="radio"
-                name="escopo"
+                type="checkbox"
                 className="size-5 accent-[var(--c-brand)]"
-                checked={scope === 'ONE'}
-                onChange={() => setScope('ONE')}
+                checked={settled}
+                onChange={(e) => setSettled(e.target.checked)}
               />
-              Só este lançamento
+              <span>
+                {income ? 'Já recebi este valor' : 'Já paguei esta despesa'}
+                {frequency !== 'UNICA' && <span className="text-ink-2"> (só a primeira)</span>}
+              </span>
             </label>
-            <label className="flex min-h-11 cursor-pointer items-center gap-3">
-              <input
-                type="radio"
-                name="escopo"
-                className="size-5 accent-[var(--c-brand)]"
-                checked={scope === 'FOLLOWING'}
-                onChange={() => setScope('FOLLOWING')}
-              />
-              Este e os próximos ainda pendentes
-            </label>
-          </fieldset>
-        )}
-      </form>
-    </Modal>
+          )}
+
+          {editing?.seriesId && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-medium">Aplicar alterações em</legend>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                <input
+                  type="radio"
+                  name="escopo"
+                  className="size-5 accent-[var(--c-brand)]"
+                  checked={scope === 'ONE'}
+                  onChange={() => setScope('ONE')}
+                />
+                Só este lançamento
+              </label>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                <input
+                  type="radio"
+                  name="escopo"
+                  className="size-5 accent-[var(--c-brand)]"
+                  checked={scope === 'FOLLOWING'}
+                  onChange={() => setScope('FOLLOWING')}
+                />
+                Este e os próximos ainda pendentes
+              </label>
+            </fieldset>
+          )}
+        </form>
+      </Modal>
+      {deleting && editing && <DeleteDialog tx={editing} onClose={() => setDeleting(false)} onDeleted={onClose} />}
+    </>
   )
 }

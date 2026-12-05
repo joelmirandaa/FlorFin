@@ -1,5 +1,5 @@
 export type Kind = 'RECEITA' | 'DESPESA'
-export type Frequency = 'UNICA' | 'SEMANAL' | 'MENSAL' | 'ANUAL'
+export type Frequency = 'UNICA' | 'SEMANAL' | 'QUINZENAL' | 'MENSAL' | 'ANUAL'
 export type DisplayStatus = 'PREVISTA' | 'RECEBIDA' | 'PENDENTE' | 'PAGA' | 'ATRASADA' | 'NO_CARTAO'
 export type InvoiceStatus = 'ABERTA' | 'FECHADA' | 'PAGA' | 'ATRASADA'
 export type AccountType = 'CORRENTE' | 'POUPANCA' | 'DINHEIRO' | 'OUTRA'
@@ -8,6 +8,7 @@ export interface Me {
   id: string
   name: string
   email: string
+  tutorialCompleted: boolean
 }
 
 export interface Category {
@@ -25,6 +26,20 @@ export interface Account {
   balanceDate: string
   balance: number
   archived: boolean
+  /** Recebimento regular configurado (ex.: salário todo dia 5). */
+  recurringIncome?: RecurringIncome
+  /** Ainda previsto para entrar no mês atual. Não faz parte do saldo. */
+  expectedIncome: number
+  nextIncomeDate?: string
+  /** Já tem pagamento ou recebimento confirmado: não pode ser excluída, só arquivada. */
+  hasMovements: boolean
+}
+
+export interface RecurringIncome {
+  description: string
+  amount: number
+  frequency: Frequency
+  firstDate: string
 }
 
 export interface Invoice {
@@ -48,6 +63,8 @@ export interface Card {
   archived: boolean
   availableLimit: number
   currentInvoice: Invoice
+  /** Parcelas em faturas depois da atual, ainda não pagas. */
+  futureInstallments: number
 }
 
 export interface Transaction {
@@ -108,25 +125,32 @@ export interface MonthSummary {
   overdue: number
 }
 
-export interface InvoiceSummary {
+export interface NextDue {
+  description: string
+  amount: number
+  dueDate: string
+  status: DisplayStatus | InvoiceStatus
+  transaction?: Transaction
+  cardId?: string
+  invoiceMonth?: string
+}
+
+export interface DashboardCard {
   cardId: string
   cardName: string
-  month: string
-  dueDate: string
-  total: number
-  status: InvoiceStatus
+  creditLimit: number
+  availableLimit: number
+  invoiceMonth: string
+  invoiceTotal: number
+  invoiceDueDate: string
+  invoiceStatus: InvoiceStatus
+  futureInstallments: number
 }
 
 export interface CategoryTotal {
   categoryId?: string
   name: string
   total: number
-}
-
-export interface BalancePoint {
-  date: string
-  balance: number
-  projected: boolean
 }
 
 export interface Dashboard {
@@ -137,12 +161,11 @@ export interface Dashboard {
   projectedEndOfMonth: number
   availableToSpend?: number
   summary: MonthSummary
-  upcomingIncome: Transaction[]
-  upcomingExpenses: Transaction[]
+  nextDue?: NextDue
   overdue: Transaction[]
-  invoices: InvoiceSummary[]
+  accounts: Account[]
+  cards: DashboardCard[]
   expensesByCategory: CategoryTotal[]
-  balanceSeries: BalancePoint[]
 }
 
 export interface CalendarItem {

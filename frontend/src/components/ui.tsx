@@ -106,7 +106,7 @@ export function IconButton({ label, children, className, type = 'button', ...res
 interface FieldProps {
   label: string
   error?: string
-  help?: string
+  help?: ReactNode
   optional?: boolean
   children: (id: string, describedBy: string | undefined) => ReactNode
 }
