@@ -1,5 +1,6 @@
 package br.com.florfin;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
@@ -20,6 +22,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** Fluxos principais com banco PostgreSQL real (Testcontainers). */
 @Import(TestcontainersConfiguration.class)
@@ -173,5 +176,209 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.purchases[0].description").value("Geladeira (1/3)"));
         mvc.perform(get("/api/cards/" + card + "/invoices/2026-05").session(ana))
                 .andExpect(jsonPath("$.invoice.total").value(333.34));
+    }
+
+    // ------------------------------------------------------------ fluxos da reestruturação
+
+    private String send(MockHttpSession session, MockHttpServletRequestBuilder request,
+            String body, int expectedStatus) throws Exception {
+        return mvc.perform(request.session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().is(expectedStatus))
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private String getJson(MockHttpSession session, String path) throws Exception {
+        return mvc.perform(get(path).session(session)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private static double number(String json, String path) {
+        return ((Number) JsonPath.read(json, path)).doubleValue();
+    }
+
+    private String yearRange() {
+        LocalDate today = LocalDate.now();
+        return "from=" + today.minusMonths(1) + "&to=" + today.plusMonths(14);
+    }
+
+    @Test
+    void contaComSalarioRecorrenteSoEntraNoSaldoQuandoRecebido() throws Exception {
+        MockHttpSession ana = register("ana");
+        LocalDate today = LocalDate.now();
+        String account = JsonPath.read(send(ana, post("/api/accounts"), """
+                {"name": "Salário Tecban", "institution": "Tecban", "type": "CORRENTE", "initialBalance": 1000.00,
+                 "balanceDate": "%s",
+                 "income": {"description": "Salário", "amount": 1500.00, "date": "%s", "recurring": true,
+                            "frequency": "MENSAL"}}
+                """.formatted(today, today), 201), "$.id");
+
+        // 1 e 2: o salário aparece como receita prevista, todo mês, sem mexer no saldo.
+        String list = getJson(ana, "/api/transactions?kind=RECEITA&accountId=" + account + "&" + yearRange());
+        assertThat((Integer) JsonPath.read(list, "$.length()")).isEqualTo(12);
+        assertThat((List<String>) JsonPath.read(list, "$[*].status"))
+                .containsOnly("PREVISTA");
+        String dashboard = getJson(ana, "/api/dashboard");
+        assertThat(number(dashboard, "$.currentBalance")).isEqualTo(1000.00);
+        assertThat(number(dashboard, "$.availableToSpend")).isEqualTo(1000.00);
+        assertThat(number(dashboard, "$.summary.incomeExpected")).isEqualTo(1500.00);
+        assertThat(number(dashboard, "$.accounts[0].expectedIncome")).isEqualTo(1500.00);
+
+        // 3: confirmar o recebimento aumenta o saldo da conta.
+        String first = JsonPath.read(list, "$[0].id");
+        send(ana, post("/api/transactions/" + first + "/settle"), "{\"accountId\": \"%s\"}".formatted(account), 200);
+        dashboard = getJson(ana, "/api/dashboard");
+        assertThat(number(dashboard, "$.currentBalance")).isEqualTo(2500.00);
+        assertThat(number(dashboard, "$.summary.incomeReceived")).isEqualTo(1500.00);
+        assertThat(number(dashboard, "$.accounts[0].balance")).isEqualTo(2500.00);
+
+        // Alterar o valor refaz só as previsões futuras: o recebido fica, nada se repete na mesma data.
+        send(ana, put("/api/accounts/" + account), """
+                {"name": "Salário Tecban", "institution": "Tecban", "type": "CORRENTE", "initialBalance": 1000.00,
+                 "balanceDate": "%s",
+                 "income": {"description": "Salário", "amount": 1600.00, "date": "%s", "recurring": true,
+                            "frequency": "MENSAL"}}
+                """.formatted(today, today), 200);
+        list = getJson(ana, "/api/transactions?kind=RECEITA&accountId=" + account + "&" + yearRange());
+        List<String> dates = JsonPath.read(list, "$[*].date");
+        assertThat(dates).doesNotHaveDuplicates();
+        assertThat((List<String>) JsonPath.read(list,
+                "$[?(@.status == 'RECEBIDA')].date")).containsExactly(today.toString());
+        assertThat((List<Double>) JsonPath.read(list,
+                "$[?(@.status == 'PREVISTA')].amount")).allMatch(amount -> amount == 1600.00);
+
+        // A conta tem movimentação: não pode ser excluída, só arquivada.
+        send(ana, delete("/api/accounts/" + account), "", 422);
+        send(ana, post("/api/accounts/" + account + "/archive"), "{}", 200);
+    }
+
+    @Test
+    void contaSemMovimentacaoPodeSerExcluidaELevaAsPrevisoes() throws Exception {
+        MockHttpSession ana = register("ana");
+        LocalDate today = LocalDate.now();
+        String account = JsonPath.read(send(ana, post("/api/accounts"), """
+                {"name": "Freela", "type": "CORRENTE", "initialBalance": 0, "balanceDate": "%s",
+                 "income": {"amount": 300.00, "date": "%s", "recurring": true, "frequency": "QUINZENAL"}}
+                """.formatted(today, today), 201), "$.id");
+        String list = getJson(ana, "/api/transactions?kind=RECEITA&" + yearRange());
+        assertThat((Integer) JsonPath.read(list, "$.length()")).isEqualTo(26);
+
+        send(ana, delete("/api/accounts/" + account), "", 204);
+        list = getJson(ana, "/api/transactions?kind=RECEITA&" + yearRange());
+        assertThat((Integer) JsonPath.read(list, "$.length()")).isZero();
+    }
+
+    @Test
+    void despesaMensalPagaPelaContaEExclusaoEstornam() throws Exception {
+        MockHttpSession ana = register("ana");
+        String account = createAccount(ana); // saldo 1000
+        LocalDate today = LocalDate.now();
+
+        // 4 e 5: internet mensal vira compromisso nos próximos meses.
+        String created = send(ana, post("/api/transactions"), """
+                {"kind": "DESPESA", "description": "Internet", "amount": 85.00, "date": "%s",
+                 "accountId": "%s", "frequency": "MENSAL"}
+                """.formatted(today, account), 201);
+        assertThat((Integer) JsonPath.read(created, "$.length()")).isEqualTo(12);
+        String internet = JsonPath.read(created, "$[0].id");
+        String dashboard = getJson(ana, "/api/dashboard");
+        assertThat(number(dashboard, "$.summary.committed")).isEqualTo(85.00);
+        assertThat(number(dashboard, "$.availableToSpend")).isEqualTo(915.00);
+        assertThat((String) JsonPath.read(dashboard, "$.nextDue.description"))
+                .isEqualTo("Internet");
+
+        // 6, 7 e 8: pagar com a conta desconta uma única vez e atualiza o painel.
+        send(ana, post("/api/transactions/" + internet + "/settle"), """
+                {"accountId": "%s", "amount": 85.00, "date": "%s"}
+                """.formatted(account, today), 200);
+        send(ana, post("/api/transactions/" + internet + "/settle"), """
+                {"accountId": "%s", "amount": 85.00, "date": "%s"}
+                """.formatted(account, today), 422);
+        dashboard = getJson(ana, "/api/dashboard");
+        assertThat(number(dashboard, "$.currentBalance")).isEqualTo(915.00);
+        assertThat(number(dashboard, "$.availableToSpend")).isEqualTo(915.00);
+        assertThat(number(dashboard, "$.summary.expensesPaid")).isEqualTo(85.00);
+        assertThat(number(dashboard, "$.summary.committed")).isEqualTo(0.00);
+        String paid = getJson(ana, "/api/transactions/" + internet);
+        assertThat((String) JsonPath.read(paid, "$.accountId")).isEqualTo(account);
+
+        // Um lançamento pago não pode ficar sem conta (o valor sumiria do saldo).
+        send(ana, put("/api/transactions/" + internet), """
+                {"kind": "DESPESA", "description": "Internet", "amount": 85.00, "date": "%s"}
+                """.formatted(today), 422);
+
+        // 9: excluir o lançamento pago devolve o valor ao saldo.
+        send(ana, delete("/api/transactions/" + internet), "", 204);
+        dashboard = getJson(ana, "/api/dashboard");
+        assertThat(number(dashboard, "$.currentBalance")).isEqualTo(1000.00);
+    }
+
+    @Test
+    void excluirEstaEProximasPreservaOQueJaFoiPago() throws Exception {
+        MockHttpSession ana = register("ana");
+        String account = createAccount(ana);
+        LocalDate today = LocalDate.now();
+        String created = send(ana, post("/api/transactions"), """
+                {"kind": "DESPESA", "description": "Academia", "amount": 100.00, "date": "%s",
+                 "accountId": "%s", "frequency": "MENSAL"}
+                """.formatted(today, account), 201);
+        String first = JsonPath.read(created, "$[0].id");
+        String second = JsonPath.read(created, "$[1].id");
+        // Pagou adiantado a do mês que vem.
+        send(ana, post("/api/transactions/" + second + "/settle"), "{\"accountId\": \"%s\"}".formatted(account), 200);
+
+        send(ana, delete("/api/transactions/" + first + "?scope=FOLLOWING"), "", 204);
+
+        String list = getJson(ana, "/api/transactions?" + yearRange());
+        assertThat((List<String>) JsonPath.read(list, "$[*].id"))
+                .containsExactly(second);
+        assertThat(number(getJson(ana, "/api/dashboard"), "$.currentBalance"))
+                .isEqualTo(900.00);
+    }
+
+    @Test
+    void compraParceladaNoCartaoSoSaiDaContaNoPagamentoDaFatura() throws Exception {
+        MockHttpSession ana = register("ana");
+        String account = createAccount(ana);
+        LocalDate today = LocalDate.now();
+        String card = JsonPath.read(send(ana, post("/api/cards"), """
+                {"name": "Roxinho", "creditLimit": 3000.00, "closingDay": 5, "dueDay": 12}
+                """, 201), "$.id");
+
+        // 10: parcelado no cartão compromete o limite, entra na fatura e não mexe na conta.
+        send(ana, post("/api/installments"), """
+                {"kind": "DESPESA", "description": "Geladeira", "totalAmount": 900.00,
+                 "installments": 3, "firstDate": "%s", "cardId": "%s"}
+                """.formatted(today, card), 201);
+        String cardJson = getJson(ana, "/api/cards");
+        assertThat(number(cardJson, "$[0].availableLimit")).isEqualTo(2100.00);
+        assertThat(number(cardJson, "$[0].currentInvoice.total")).isEqualTo(300.00);
+        assertThat(number(cardJson, "$[0].futureInstallments")).isEqualTo(600.00);
+        String dashboard = getJson(ana, "/api/dashboard");
+        assertThat(number(dashboard, "$.currentBalance")).isEqualTo(1000.00);
+        assertThat(number(dashboard, "$.cards[0].invoiceTotal")).isEqualTo(300.00);
+        assertThat(number(dashboard, "$.cards[0].futureInstallments")).isEqualTo(600.00);
+
+        // 11: pagar a fatura sai da conta escolhida, uma vez só.
+        String month = JsonPath.read(cardJson, "$[0].currentInvoice.month");
+        send(ana, post("/api/cards/" + card + "/invoices/" + month + "/payment"), """
+                {"accountId": "%s", "paidDate": "%s"}
+                """.formatted(account, today), 200);
+        send(ana, post("/api/cards/" + card + "/invoices/" + month + "/payment"), """
+                {"accountId": "%s", "paidDate": "%s"}
+                """.formatted(account, today), 422);
+        dashboard = getJson(ana, "/api/dashboard");
+        assertThat(number(dashboard, "$.currentBalance")).isEqualTo(700.00);
+        assertThat(number(getJson(ana, "/api/cards"), "$[0].availableLimit"))
+                .isEqualTo(2400.00);
+    }
+
+    @Test
+    void tutorialApareceSoParaQuemAcabouDeSeCadastrar() throws Exception {
+        MockHttpSession ana = register("ana");
+        mvc.perform(get("/api/auth/me").session(ana)).andExpect(jsonPath("$.tutorialCompleted").value(false));
+        send(ana, post("/api/auth/me/tutorial"), "{}", 200);
+        mvc.perform(get("/api/auth/me").session(ana)).andExpect(jsonPath("$.tutorialCompleted").value(true));
     }
 }

@@ -108,12 +108,102 @@ class LedgerTest {
     }
 
     @Test
-    void disponivelParaGastarEOMenorSaldoDoMes() {
+    void disponivelParaGastarEOSaldoMenosOComprometido() {
         tx(Kind.DESPESA, "800.00", LocalDate.of(2026, 3, 15));
         tx(Kind.RECEITA, "1500.00", LocalDate.of(2026, 3, 25));
 
         assertThat(ledger().availableToSpend(YearMonth.of(2026, 3))).hasValueSatisfying(
                 value -> assertThat(value).isEqualByComparingTo("200.00"));
+    }
+
+    @Test
+    void disponivelParaGastarNaoContaReceitaPrevista() {
+        // Saldo 1000, salário previsto antes da despesa: o salário só conta depois de recebido.
+        tx(Kind.RECEITA, "1500.00", LocalDate.of(2026, 3, 12));
+        tx(Kind.DESPESA, "200.00", LocalDate.of(2026, 3, 20));
+
+        Ledger ledger = ledger();
+        assertThat(ledger.availableToSpend(YearMonth.of(2026, 3))).hasValueSatisfying(
+                value -> assertThat(value).isEqualByComparingTo("800.00"));
+        assertThat(ledger.summary(YearMonth.of(2026, 3)).incomeExpected()).isEqualByComparingTo("1500.00");
+        assertThat(ledger.currentBalance()).isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    void receitaConfirmadaAumentaSaldoEDisponivel() {
+        Transaction salary = tx(Kind.RECEITA, "1500.00", LocalDate.of(2026, 3, 10));
+        tx(Kind.DESPESA, "200.00", LocalDate.of(2026, 3, 20));
+        assertThat(ledger().expectedIncome(account, YearMonth.of(2026, 3))).isEqualByComparingTo("1500.00");
+
+        salary.settle(TODAY, account.getId());
+
+        Ledger ledger = ledger();
+        assertThat(ledger.currentBalance()).isEqualByComparingTo("2500.00");
+        assertThat(ledger.availableToSpend(YearMonth.of(2026, 3))).hasValueSatisfying(
+                value -> assertThat(value).isEqualByComparingTo("2300.00"));
+        assertThat(ledger.expectedIncome(account, YearMonth.of(2026, 3))).isEqualByComparingTo("0.00");
+        assertThat(ledger.summary(YearMonth.of(2026, 3)).incomeReceived()).isEqualByComparingTo("1500.00");
+    }
+
+    @Test
+    void excluirDespesaPagaDevolveOValorAoSaldo() {
+        Transaction internet = tx(Kind.DESPESA, "85.00", LocalDate.of(2026, 3, 10));
+        internet.settle(TODAY, account.getId());
+        assertThat(ledger().currentBalance()).isEqualByComparingTo("915.00");
+        assertThat(ledger().hasMovements(account)).isTrue();
+
+        transactions.remove(internet);
+
+        assertThat(ledger().currentBalance()).isEqualByComparingTo("1000.00");
+        assertThat(ledger().hasMovements(account)).isFalse();
+    }
+
+    @Test
+    void despesaNaoEPagaEPendenteAoMesmoTempo() {
+        Transaction internet = tx(Kind.DESPESA, "85.00", LocalDate.of(2026, 3, 20));
+        internet.settle(TODAY, account.getId());
+
+        Ledger.MonthSummary summary = ledger().summary(YearMonth.of(2026, 3));
+        assertThat(summary.expensesPaid()).isEqualByComparingTo("85.00");
+        assertThat(summary.expensesPending()).isEqualByComparingTo("0.00");
+        assertThat(summary.committed()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void proximoVencimentoMostraAtrasadaPrimeiro() {
+        tx(Kind.DESPESA, "50.00", LocalDate.of(2026, 3, 25));
+        tx(Kind.DESPESA, "30.00", LocalDate.of(2026, 3, 2));
+        tx(Kind.RECEITA, "999.00", LocalDate.of(2026, 3, 1));
+
+        assertThat(ledger().nextDue()).hasValueSatisfying(due -> {
+            assertThat(due.amount()).isEqualByComparingTo("30.00");
+            assertThat(due.transaction().isOverdue(TODAY)).isTrue();
+        });
+    }
+
+    @Test
+    void proximoVencimentoIncluiFatura() {
+        purchase("120.00", LocalDate.of(2026, 3, 1)); // fatura de março, vence 12/03
+        tx(Kind.DESPESA, "50.00", LocalDate.of(2026, 3, 25));
+
+        assertThat(ledger().nextDue()).hasValueSatisfying(due -> {
+            assertThat(due.invoice()).isNotNull();
+            assertThat(due.dueDate()).isEqualTo(LocalDate.of(2026, 3, 12));
+        });
+    }
+
+    @Test
+    void parcelasFuturasDoCartao() {
+        UUID plan = UUID.randomUUID();
+        for (int i = 0; i < 3; i++) {
+            Transaction part = purchase("100.00", LocalDate.of(2026, 3, 8));
+            part.setInstallmentPlanId(plan);
+            part.setInvoiceYearMonth(YearMonth.of(2026, 4).plusMonths(i));
+        }
+
+        Ledger ledger = ledger();
+        assertThat(ledger.futureInstallments(card, YearMonth.of(2026, 4))).isEqualByComparingTo("200.00");
+        assertThat(ledger.availableLimit(card)).isEqualByComparingTo("1700.00");
     }
 
     @Test
