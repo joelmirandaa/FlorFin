@@ -116,7 +116,9 @@ class ApiIntegrationTest {
                                  "date": "%s", "accountId": "%s"}
                                 """.formatted(LocalDate.now(), anaAccount)))
                 .andExpect(status().isNotFound());
-        mvc.perform(get("/api/accounts").session(bruno)).andExpect(jsonPath("$.length()").value(0));
+        // Bruno só enxerga as próprias carteiras padrão.
+        List<String> brunoAccounts = JsonPath.read(getJson(bruno, "/api/accounts"), "$[*].name");
+        assertThat(brunoAccounts).containsExactlyInAnyOrder("Dinheiro em espécie", "Salário");
         mvc.perform(get("/api/transactions/" + anaTx).session(ana)).andExpect(status().isOk());
     }
 
@@ -194,6 +196,13 @@ class ApiIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
     }
 
+    /** Campo numérico de uma carteira da lista, achada pelo id (a lista também traz as carteiras padrão). */
+    private static double accountField(String json, String listPath, String accountId, String field) {
+        List<Number> values = JsonPath.read(json, listPath + "[?(@.id == '" + accountId + "')]." + field);
+        assertThat(values).hasSize(1);
+        return values.get(0).doubleValue();
+    }
+
     private static double number(String json, String path) {
         return ((Number) JsonPath.read(json, path)).doubleValue();
     }
@@ -223,7 +232,7 @@ class ApiIntegrationTest {
         assertThat(number(dashboard, "$.currentBalance")).isEqualTo(1000.00);
         assertThat(number(dashboard, "$.availableToSpend")).isEqualTo(1000.00);
         assertThat(number(dashboard, "$.summary.incomeExpected")).isEqualTo(1500.00);
-        assertThat(number(dashboard, "$.accounts[0].expectedIncome")).isEqualTo(1500.00);
+        assertThat(accountField(dashboard, "$.accounts", account, "expectedIncome")).isEqualTo(1500.00);
 
         // 3: confirmar o recebimento aumenta o saldo da conta.
         String first = JsonPath.read(list, "$[0].id");
@@ -231,7 +240,7 @@ class ApiIntegrationTest {
         dashboard = getJson(ana, "/api/dashboard");
         assertThat(number(dashboard, "$.currentBalance")).isEqualTo(2500.00);
         assertThat(number(dashboard, "$.summary.incomeReceived")).isEqualTo(1500.00);
-        assertThat(number(dashboard, "$.accounts[0].balance")).isEqualTo(2500.00);
+        assertThat(accountField(dashboard, "$.accounts", account, "balance")).isEqualTo(2500.00);
 
         // Alterar o valor refaz só as previsões futuras: o recebido fica, nada se repete na mesma data.
         send(ana, put("/api/accounts/" + account), """
@@ -380,5 +389,55 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/auth/me").session(ana)).andExpect(jsonPath("$.tutorialCompleted").value(false));
         send(ana, post("/api/auth/me/tutorial"), "{}", 200);
         mvc.perform(get("/api/auth/me").session(ana)).andExpect(jsonPath("$.tutorialCompleted").value(true));
+    }
+
+    @Test
+    void cadastroCriaCarteirasPadraoZeradas() throws Exception {
+        MockHttpSession ana = register("ana");
+        String accounts = getJson(ana, "/api/accounts");
+        assertThat((List<String>) JsonPath.read(accounts, "$[*].name"))
+                .containsExactlyInAnyOrder("Dinheiro em espécie", "Salário");
+        assertThat((List<String>) JsonPath.read(accounts, "$[*].type")).containsExactlyInAnyOrder("DINHEIRO", "CORRENTE");
+        assertThat(number(accounts, "$[0].balance")).isZero();
+        assertThat(number(accounts, "$[1].balance")).isZero();
+    }
+
+    @Test
+    void carteiraSemDataDoSaldoUsaHojeERecebimentoLevaONome() throws Exception {
+        MockHttpSession ana = register("ana");
+        LocalDate today = LocalDate.now();
+        String account = send(ana, post("/api/accounts"), """
+                {"name": "Auxílio faculdade", "type": "CORRENTE", "initialBalance": 100.00,
+                 "income": {"amount": 400.00, "date": "%s", "recurring": true, "frequency": "MENSAL"}}
+                """.formatted(today), 201);
+        assertThat((String) JsonPath.read(account, "$.balanceDate")).isEqualTo(today.toString());
+        assertThat((String) JsonPath.read(account, "$.recurringIncome.description")).isEqualTo("Auxílio faculdade");
+    }
+
+    @Test
+    void receitaManualEhAvulsaRecebidaENumaCarteira() throws Exception {
+        MockHttpSession ana = register("ana");
+        String account = createAccount(ana);
+        String today = LocalDate.now().toString();
+
+        // Sem carteira, recorrente ou ainda não recebida: recusada.
+        send(ana, post("/api/transactions"), """
+                {"kind": "RECEITA", "description": "Pix", "amount": 50.00, "date": "%s", "settled": true}
+                """.formatted(today), 422);
+        send(ana, post("/api/transactions"), """
+                {"kind": "RECEITA", "description": "Freela", "amount": 50.00, "date": "%s", "accountId": "%s",
+                 "frequency": "MENSAL", "settled": true, "settledDate": "%s"}
+                """.formatted(today, account, today), 422);
+        send(ana, post("/api/transactions"), """
+                {"kind": "RECEITA", "description": "Freela", "amount": 50.00, "date": "%s", "accountId": "%s"}
+                """.formatted(today, account), 422);
+
+        // Avulsa, recebida hoje na carteira: soma no saldo.
+        send(ana, post("/api/transactions"), """
+                {"kind": "RECEITA", "description": "Manutenção", "amount": 200.00, "date": "%s", "accountId": "%s",
+                 "frequency": "UNICA", "settled": true, "settledDate": "%s"}
+                """.formatted(today, account, today), 201);
+        String accounts = getJson(ana, "/api/accounts");
+        assertThat(accountField(accounts, "$", account, "balance")).isEqualTo(1200.00);
     }
 }
