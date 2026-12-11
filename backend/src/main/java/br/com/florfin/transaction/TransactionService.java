@@ -78,8 +78,11 @@ public class TransactionService {
         }
         UUID categoryId = refs.optionalCategory(userId, data.categoryId(), data.kind());
         UUID accountId = refs.optionalAccount(userId, data.accountId());
+        if (data.kind() == Kind.RECEITA) {
+            requireOneOffIncome(accountId, frequency, data.settled());
+        }
         if (data.settled() && accountId == null) {
-            throw new BusinessException("Escolha a conta em que o valor entrou ou saiu.");
+            throw new BusinessException("Escolha a carteira em que o valor entrou ou saiu.");
         }
         LocalDate settledDate = data.settledDate() == null ? LocalDate.now() : data.settledDate();
         if (data.settled()) {
@@ -258,6 +261,23 @@ public class TransactionService {
     }
 
     /** Pagamento e recebimento registram algo que já aconteceu: a data não pode ser no futuro. */
+    /**
+     * Receita lançada à mão é sempre avulsa (um Pix, um trabalho extra): registrada quando o dinheiro entra,
+     * numa carteira, sem repetição. O que entra regularmente (salário, auxílio) é configurado na carteira.
+     */
+    private static void requireOneOffIncome(UUID accountId, Frequency frequency, boolean settled) {
+        if (accountId == null) {
+            throw new BusinessException("Escolha a carteira em que o dinheiro entrou.");
+        }
+        if (frequency != Frequency.UNICA) {
+            throw new BusinessException("Receitas avulsas não se repetem. Para um valor regular, como salário ou "
+                    + "auxílio, configure o recebimento na carteira.");
+        }
+        if (!settled) {
+            throw new BusinessException("Registre a receita quando o dinheiro entrar, com a data em que você recebeu.");
+        }
+    }
+
     private static void requireNotFuture(LocalDate date) {
         if (date.isAfter(LocalDate.now())) {
             throw new BusinessException("A data não pode ser no futuro. Marque como pago ou recebido quando acontecer.");
@@ -266,7 +286,7 @@ public class TransactionService {
 
     private static UUID requireAccount(Transaction tx) {
         if (tx.getAccountId() == null) {
-            throw new BusinessException("Escolha a conta em que o valor entrou ou saiu.");
+            throw new BusinessException("Escolha a carteira em que o valor entrou ou saiu.");
         }
         return tx.getAccountId();
     }
