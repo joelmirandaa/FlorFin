@@ -296,7 +296,7 @@ function DangerZone() {
     <Panel className="border-danger/40">
       <h2 className="text-lg font-semibold">Excluir conta</h2>
       <p className="mt-1 mb-4 text-ink-2">
-        Apaga sua conta e todos os seus dados financeiros: contas, cartões, lançamentos, parcelamentos e faturas.
+        Apaga sua conta e todos os seus dados financeiros: carteiras, cartões, lançamentos, parcelamentos e faturas.
       </p>
       <Button variant="danger" onClick={() => setOpen(true)}>
         Excluir minha conta

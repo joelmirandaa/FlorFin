@@ -31,7 +31,7 @@ public class OwnedRefs {
     }
 
     public Account account(UUID userId, UUID id) {
-        return accounts.findByIdAndUserId(id, userId).orElseThrow(() -> new NotFoundException("Conta não encontrada."));
+        return accounts.findByIdAndUserId(id, userId).orElseThrow(() -> new NotFoundException("Carteira não encontrada."));
     }
 
     public Card card(UUID userId, UUID id) {

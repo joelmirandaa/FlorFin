@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
 
+import br.com.florfin.account.AccountService;
 import br.com.florfin.category.CategoryService;
 import br.com.florfin.common.BusinessException;
 import br.com.florfin.common.NotFoundException;
@@ -26,6 +27,7 @@ public class AuthService {
     private final PasswordResetTokenRepository resetTokens;
     private final PasswordEncoder passwordEncoder;
     private final CategoryService categoryService;
+    private final AccountService accountService;
     private final PasswordResetNotifier resetNotifier;
     private final SecureRandom random = new SecureRandom();
 
@@ -34,11 +36,13 @@ public class AuthService {
             PasswordResetTokenRepository resetTokens,
             PasswordEncoder passwordEncoder,
             CategoryService categoryService,
+            AccountService accountService,
             PasswordResetNotifier resetNotifier) {
         this.users = users;
         this.resetTokens = resetTokens;
         this.passwordEncoder = passwordEncoder;
         this.categoryService = categoryService;
+        this.accountService = accountService;
         this.resetNotifier = resetNotifier;
     }
 
@@ -50,6 +54,7 @@ public class AuthService {
         }
         User user = users.save(new User(name.trim(), normalizedEmail, passwordEncoder.encode(password)));
         categoryService.createDefaults(user.getId());
+        accountService.createDefaults(user.getId());
         return user;
     }
 

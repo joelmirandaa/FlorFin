@@ -36,7 +36,7 @@ public class AccountController {
     }
 
     /**
-     * Conta com o saldo calculado. {@code expectedIncome} é o que ainda está previsto para entrar no mês
+     * Carteira (conta) com o saldo calculado. {@code expectedIncome} é o que ainda está previsto para entrar no mês
      * atual (não faz parte do saldo); {@code hasMovements} indica se ela pode ser excluída.
      */
     public record AccountDto(UUID id, String name, String institution, AccountType type, BigDecimal initialBalance,
@@ -74,12 +74,13 @@ public class AccountController {
             @NotNull(message = "Escolha o tipo.") AccountType type,
             @NotNull(message = "Informe o saldo.") @Digits(integer = 12, fraction = 2, message = "Valor inválido.")
             BigDecimal initialBalance,
-            @NotNull(message = "Informe a data do saldo.") LocalDate balanceDate,
+            LocalDate balanceDate,
             @Valid IncomeRequest income) {
 
+        /** Sem data, o saldo informado vale a partir de hoje. */
         AccountService.AccountData toData() {
-            return new AccountService.AccountData(name, institution, type, initialBalance, balanceDate,
-                    income == null ? null : income.toData());
+            return new AccountService.AccountData(name, institution, type, initialBalance,
+                    balanceDate == null ? LocalDate.now() : balanceDate, income == null ? null : income.toData());
         }
     }
 

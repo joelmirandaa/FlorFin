@@ -56,7 +56,18 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public Account get(UUID userId, UUID id) {
-        return accounts.findByIdAndUserId(id, userId).orElseThrow(() -> new NotFoundException("Conta não encontrada."));
+        return accounts.findByIdAndUserId(id, userId).orElseThrow(() -> new NotFoundException("Carteira não encontrada."));
+    }
+
+    /**
+     * Carteiras com que todo usuário novo começa: o dinheiro em espécie e a carteira onde cai o salário.
+     * Começam zeradas; o usuário ajusta o saldo e configura o recebimento regular depois.
+     */
+    @Transactional
+    public void createDefaults(UUID userId) {
+        LocalDate today = LocalDate.now();
+        create(userId, new AccountData("Dinheiro em espécie", null, AccountType.DINHEIRO, BigDecimal.ZERO, today, null));
+        create(userId, new AccountData("Salário", null, AccountType.CORRENTE, BigDecimal.ZERO, today, null));
     }
 
     @Transactional
@@ -130,8 +141,8 @@ public class AccountService {
     public void delete(UUID userId, UUID id) {
         Account account = get(userId, id);
         if (hasMovements(userId, id)) {
-            throw new BusinessException("Esta conta já tem pagamentos ou recebimentos registrados. Para manter o "
-                    + "histórico e os saldos corretos, arquive a conta em vez de excluir.");
+            throw new BusinessException("Esta carteira já tem pagamentos ou recebimentos registrados. Para manter o "
+                    + "histórico e os saldos corretos, arquive a carteira em vez de excluir.");
         }
         if (account.hasRecurringIncome()) {
             transactionService.deletePendingSeries(userId, account.getIncomeSeriesId(), BEGINNING);
@@ -165,8 +176,8 @@ public class AccountService {
             throw new BusinessException("Escolha se o recebimento é semanal, quinzenal ou mensal.");
         }
         if (checkBalanceDate && income.date().isBefore(account.getBalanceDate())) {
-            throw new BusinessException("O recebimento precisa ser a partir da data do saldo informado: o que entrou "
-                    + "antes já está nesse saldo.");
+            throw new BusinessException("O próximo recebimento precisa ser de hoje em diante: o que já entrou "
+                    + "está no saldo atual.");
         }
     }
 
@@ -179,8 +190,9 @@ public class AccountService {
     }
 
     private static String incomeDescription(Account account, IncomeData income) {
+        // Sem descrição, o recebimento leva o nome da carteira (ex.: "Salário").
         String text = income.description() == null || income.description().isBlank()
-                ? "Recebimento " + account.getName()
+                ? account.getName()
                 : income.description().trim();
         return text.length() > 120 ? text.substring(0, 120) : text;
     }
